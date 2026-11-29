@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="th" data-base="">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ติดต่อสอบถาม — PK Christmas 2026</title>
+  <meta name="theme-color" content="#650D1C">
+  <link rel="icon" href="assets/images/decor/star.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=Poppins:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/responsive.css">
+</head>
+<body data-page="contact">
+  <nav class="site-nav" id="site-nav" aria-label="เมนูหลัก"></nav>
+  <header class="page-header">
+    <div class="container">
+      <div class="breadcrumb"><a href="index.html">หน้าแรก</a> / ติดต่อสอบถาม</div>
+      <h1>ติดต่อสอบถาม</h1>
+      <div class="en">Contact</div>
+    </div>
+    <img class="deco" src="assets/images/decor/bell.svg" alt="" aria-hidden="true">
+  </header>
+  <main id="main" class="section">
+    <div class="container">
+      <div id="contact-box" class="card card-gold-top" style="max-width:720px;margin:0 auto">
+        <div class="card-body"><div class="skeleton sk-line"></div><div class="skeleton sk-line" style="width:70%"></div><div class="skeleton sk-line" style="width:50%"></div></div>
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer" id="site-footer"></footer>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js"></script>
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/main.js"></script>
+  <script>
+    window.PKPages = { contact: async function () {
+      const { esc, safeUrl, stateBox, icons } = PK;
+      const box = document.getElementById('contact-box');
+      let s = null;
+      try { s = await PKApi.get('getPublicSettings'); } catch (e) {
+        box.innerHTML = stateBox('error', 'โหลดข้อมูลไม่สำเร็จ', e.message); PK.applySettings(null); icons(); return;
+      }
+      PK.applySettings(s);
+      const row = (icon, label, val) => val ? `<div style="display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-bottom:1px dashed var(--border)"><span class="qi" style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--red-gradient);color:var(--champagne);flex-shrink:0"><i data-lucide="${icon}"></i></span><div><div class="muted" style="font-size:.85rem">${label}</div><div style="font-weight:500">${val}</div></div></div>` : '';
+      const link = (u, t) => safeUrl(u) ? `<a href="${esc(safeUrl(u))}" target="_blank" rel="noopener">${esc(t || u)}</a>` : '';
+      const html = [
+        row('school', 'โรงเรียน', esc(s.schoolName)),
+        row('map-pin', 'ที่อยู่', esc(s.contactAddress)),
+        row('phone', 'โทรศัพท์', esc(s.contactPhone)),
+        row('mail', 'อีเมล', esc(s.contactEmail)),
+        row('message-circle', 'LINE', esc(s.contactLine)),
+        row('facebook', 'Facebook', link(s.contactFacebook)),
+        row('globe', 'เว็บไซต์โรงเรียน', link(s.schoolWebsite))
+      ].join('');
+      box.innerHTML = '<div class="card-body">' + (html || stateBox('empty', 'ยังไม่มีข้อมูลติดต่อ', 'ผู้ดูแลระบบสามารถเพิ่มได้ที่ Admin › ตั้งค่าเว็บไซต์')) + '</div>';
+      icons();
+    }};
+  </script>
+</body>
+</html>

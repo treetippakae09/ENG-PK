@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="th" data-base="../">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin Dashboard — PK Christmas 2026</title>
+  <meta name="theme-color" content="#650D1C">
+  <link rel="icon" href="../assets/images/decor/star.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="../assets/css/admin.css">
+</head>
+<body class="admin">
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="sidebar" aria-label="เมนูผู้ดูแลระบบ">
+      <div class="sb-brand">
+        <img src="../assets/images/school-logo.png" alt="" onerror="this.onerror=null;this.src='../assets/images/school-logo-placeholder.svg'">
+        <div><strong>PK Christmas 2026</strong><small>Admin Dashboard</small></div>
+      </div>
+      <ul class="sb-nav" id="sb-nav"></ul>
+      <div class="sb-foot"><a href="../index.html" target="_blank" style="color:var(--champagne)"><i data-lucide="external-link" style="width:14px;vertical-align:-2px"></i> เปิดหน้าเว็บไซต์</a></div>
+    </aside>
+
+    <div class="admin-main">
+      <header class="admin-topbar">
+        <button class="sb-toggle" id="sb-toggle" aria-label="เปิดเมนู"><i data-lucide="menu"></i></button>
+        <h1 id="page-title">ภาพรวม</h1>
+        <div class="who"><i data-lucide="user-circle-2"></i><span id="who-name"></span></div>
+      </header>
+      <main class="admin-content" id="view" aria-live="polite"></main>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="../assets/js/config.js"></script>
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/admin.js"></script>
+  <script src="../assets/js/admin-competitions.js"></script>
+  <script src="../assets/js/admin-registrations.js"></script>
+  <script src="../assets/js/admin-content.js"></script>
+  <script src="../assets/js/admin-results.js"></script>
+  <script src="../assets/js/admin-fashion.js"></script>
+  <script src="../assets/js/admin-ceremony.js"></script>
+  <script src="../assets/js/admin-reports.js"></script>
+  <script src="../assets/js/admin-certificates.js"></script>
+</body>
+</html>

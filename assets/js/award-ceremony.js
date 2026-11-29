@@ -1,0 +1,429 @@
+/**
+ * PK Christmas 2026 — award-ceremony.js (เวทีประกาศรางวัลออนไลน์)
+ * ไม่ต้อง Login · การควบคุมเปลี่ยนเฉพาะการแสดงผลบนอุปกรณ์นี้ (ไม่แก้ผลในฐานข้อมูล)
+ *
+ * State (ข้อ 15.3):
+ *  1 cover        หน้าปกรายการแข่งขันและช่วงชั้น
+ *  2 award/hidden แสดงประเภทรางวัลโดยยังไม่เปิดเผยชื่อ
+ *  3 award/revealed เปิดเผยชื่อพร้อม Animation (เมื่อกด Reveal เท่านั้น)
+ *  4 รอคำสั่งถัดไป (อยู่ใน revealed จนกดถัดไป)
+ *  5 summary      สรุปผลรางวัลทั้งหมดของช่วงชั้น
+ *  6 cover ถัดไป  เปลี่ยนไปยังช่วงชั้น/รายการถัดไป · end เมื่อจบทั้งหมด
+ * ปุ่ม/แป้น: Space = เปิดชื่อ/ถัดไป · → ถัดไป · ← ก่อนหน้า · H ซ่อนชื่อ · A แสดงทั้งหมด · R เริ่มใหม่ · M เสียง · N Animation · F เต็มจอ · Esc ออกเต็มจอ
+ */
+window.PKPages = window.PKPages || {};
+window.PKPages['award-ceremony'] = function () {
+  const { esc, safeUrl, fmt, icons, BASE } = PK;
+  const FX = window.PKCeremonyFX;
+  const root = document.getElementById('cer-root');
+  const CACHE_KEY = 'pk_ceremony_cache_v1';
+  const TOKEN_KEY = 'pk_ceremony_token';
+  const GROUP_LABEL = { special: 'รางวัลพิเศษ', honorable: 'รางวัลชมเชย', 3: 'รองชนะเลิศอันดับ 2', 2: 'รองชนะเลิศอันดับ 1', 1: 'ชนะเลิศ' };
+  const S = {
+    data: null, fromCache: false, selected: [], order: null, useDivisionOrder: true,
+    sound: true, animation: !PK.reducedMotion, showScore: true, showPhoto: true,
+    steps: [], pos: 0, revealed: new Set(), suspenseTimer: null, idleTimer: null
+  };
+
+  /* ====================== data ====================== */
+  function token() {
+    const q = new URLSearchParams(location.search).get('ct');
+    if (q) {
+      try { sessionStorage.setItem(TOKEN_KEY, q); } catch (e) { /* ignore */ }
+      history.replaceState(null, '', location.pathname);   // ไม่ทิ้ง Token ไว้ใน URL
+      return q;
+    }
+    try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; }
+  }
+  function saveCache(data) { try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch (e) { /* ignore */ } }
+  function readCache() { try { return JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null'); } catch (e) { return null; } }
+
+  /** โหลดผลที่อนุญาตทั้งหมดครั้งเดียว + preload ภาพ เพื่อใช้งานต่อได้เมื่อเน็ตหลุด */
+  async function load() {
+    root.innerHTML = '<div class="cer-setup"><div class="skeleton" style="height:120px;margin-bottom:16px"></div><div class="skeleton" style="height:360px"></div></div>';
+    try {
+      const data = await PKApi.post('getCeremonyResults', { token: token() }, { auth: false });
+      S.data = data; S.fromCache = false; saveCache(data);
+    } catch (err) {
+      const cached = readCache();
+      if (cached && ['NETWORK_ERROR', 'TIMEOUT'].includes(err.code)) { S.data = cached; S.fromCache = true; }
+      else { renderError(err); return; }
+    }
+    [BASE + 'assets/images/decor/trophy.svg', BASE + 'assets/images/decor/tree.svg', BASE + 'assets/images/decor/gift.svg', BASE + 'assets/images/decor/snowman.svg', BASE + 'assets/images/decor/bell.svg', logoSrc()]
+      .concat(S.data.divisions.flatMap((d) => d.awards.flatMap((a) => a.winners.map((w) => w.photoUrl).filter(Boolean))))
+      .forEach((src) => { const i = new Image(); i.src = src; });
+    if (!S.selected.length) S.selected = S.data.divisions.map((d) => d.divisionId);
+    renderSetup();
+  }
+
+  const logoSrc = () => safeUrl(S.data && S.data.event.logoUrl) || BASE + (window.PK_CONFIG.LOGO_PATH || 'assets/images/school-logo.png');
+
+  function renderError(err) {
+    document.body.classList.add('setup-mode');
+    const tokenIssue = /CEREMONY_TOKEN/.test(err.code || '');
+    root.innerHTML = `<div class="cer-setup">${PK.stateBox('error', tokenIssue ? 'ต้องเปิดผ่านลิงก์เฉพาะกิจ' : 'โหลดผลไม่สำเร็จ', err.message, !tokenIssue)}</div>`;
+    const b = root.querySelector('[data-retry]'); if (b) b.onclick = load;
+    icons();
+  }
+
+  /* ====================== setup screen ====================== */
+  function renderSetup() {
+    exitStage();
+    document.body.classList.add('setup-mode');
+    const d = S.data;
+    const first = d.divisions.find((x) => S.selected.includes(x.divisionId));
+    if (!S.order) S.order = (first ? first.settings.announcementOrder : ['special', 'honorable', '3', '2', '1']).slice();
+    if (S._initSettings !== true && first) {
+      S.sound = first.settings.soundEnabled; S.animation = first.settings.animationEnabled && !PK.reducedMotion;
+      S._initSettings = true;
+    }
+    const byComp = {};
+    d.divisions.forEach((x) => { (byComp[x.competitionId] = byComp[x.competitionId] || { name: x.competitionNameTH, list: [] }).list.push(x); });
+    root.innerHTML = `<div class="cer-setup">
+      <div class="hero-card"><img src="${BASE}assets/images/decor/trophy.svg" alt="" aria-hidden="true">
+        <div><h1>เวทีประกาศรางวัล</h1><p class="en">LIVE AWARD CEREMONY · ${esc(d.event.eventName || 'PK Christmas 2026')}</p>
+        <p style="font-size:.85rem;margin-top:6px">${S.fromCache ? '⚠️ ออฟไลน์ — ใช้ชุดผลที่โหลดไว้เมื่อ ' : 'โหลดผลแล้วเมื่อ '}${esc(fmt.dateTime(d.loadedAt))} · ใช้งานต่อได้แม้อินเทอร์เน็ตขัดข้อง</p></div>
+        <button class="btn btn-ghost-light btn-sm" id="reload" style="margin-left:auto"><i data-lucide="refresh-cw"></i> โหลดผลใหม่</button></div>
+
+      ${!d.divisions.length ? `<div style="margin-top:20px">${PK.stateBox('empty', 'ยังไม่มีผลที่พร้อมประกาศ', 'ผู้ดูแลระบบต้องกด "เปิดให้เวทีประกาศรางวัล" ในเมนูจัดการผลการแข่งขันก่อน')}</div>` : `
+      <section class="panel" style="margin-top:18px"><div class="panel-head"><h2>1. เลือกรายการและช่วงชั้นที่จะประกาศ</h2>
+        <div class="toolbar"><button class="btn btn-sm btn-outline" id="selall">เลือกทั้งหมด</button><button class="btn btn-sm btn-outline" id="selnone">ล้าง</button></div></div>
+        <div class="panel-body"><div class="div-pick">${Object.keys(byComp).map((cid) => byComp[cid].list.map((x) => `<label>
+          <input type="checkbox" data-div="${esc(x.divisionId)}" ${S.selected.includes(x.divisionId) ? 'checked' : ''}>
+          <span><b>${esc(x.competitionNameTH)}</b> — ${esc(x.educationLevelNameTH)}</span>
+          <span class="meta">${x.awards.reduce((n, a) => n + a.winners.length, 0)} รางวัล · ${x.resultStatus === 'published' ? 'เผยแพร่แล้ว' : 'พร้อมประกาศ (ยังไม่เผยแพร่)'}</span></label>`).join('')).join('')}</div>
+          <p class="form-hint">ประกาศตามลำดับในรายการนี้ · เลือกหลายช่วงชั้นเพื่อประกาศต่อเนื่อง (เช่น ม.ต้น แล้วต่อด้วย ม.ปลาย)</p></div></section>
+
+      <section class="panel"><div class="panel-head"><h2>2. ลำดับการประกาศรางวัล</h2></div><div class="panel-body">
+        <label class="inline-check" style="margin-bottom:10px"><input type="checkbox" id="useDiv" ${S.useDivisionOrder ? 'checked' : ''}> ใช้ลำดับที่ผู้ดูแลกำหนดของแต่ละช่วงชั้น</label>
+        <ol class="order-list" id="orderList" ${S.useDivisionOrder ? 'style="opacity:.5;pointer-events:none"' : ''}>${S.order.map((g, i) => `<li><span>${esc(GROUP_LABEL[g])}</span>
+          <button type="button" data-up="${i}" ${i === 0 ? 'disabled' : ''} aria-label="เลื่อนขึ้น">↑</button><button type="button" data-down="${i}" ${i === S.order.length - 1 ? 'disabled' : ''} aria-label="เลื่อนลง">↓</button></li>`).join('')}</ol>
+        <p class="form-hint">ค่าเริ่มต้น: รางวัลชมเชย → อันดับ 3 → อันดับ 2 → อันดับ 1</p></div></section>
+
+      <section class="panel"><div class="panel-head"><h2>3. การแสดงผล</h2></div><div class="panel-body"><div class="toggle-row">
+        <label class="switch"><input type="checkbox" id="tSound" ${S.sound ? 'checked' : ''}><span class="track"></span><span>เสียง (Drum roll / ปรบมือ)</span></label>
+        <label class="switch"><input type="checkbox" id="tAnim" ${S.animation ? 'checked' : ''}><span class="track"></span><span>Animation</span></label>
+        <label class="switch"><input type="checkbox" id="tScore" ${S.showScore ? 'checked' : ''}><span class="track"></span><span>แสดงคะแนน (ถ้าผู้ดูแลอนุญาต)</span></label>
+        <label class="switch"><input type="checkbox" id="tPhoto" ${S.showPhoto ? 'checked' : ''}><span class="track"></span><span>แสดงภาพผู้ได้รับรางวัล (ถ้ามี)</span></label>
+      </div></div></section>
+
+      <button class="btn btn-gold btn-lg btn-block" id="start"><i data-lucide="play"></i> Start Ceremony — เริ่มพิธีประกาศรางวัล</button>
+      <section class="panel" style="margin-top:18px"><div class="panel-head"><h2>ปุ่มลัดแป้นพิมพ์</h2></div><div class="panel-body kbd-help">
+        <div><kbd>Space</kbd>เปิดชื่อ / ถัดไป</div><div><kbd>→</kbd>รางวัลถัดไป</div><div><kbd>←</kbd>ย้อนกลับ</div><div><kbd>H</kbd>ซ่อนชื่อ</div>
+        <div><kbd>A</kbd>แสดงผลทั้งหมด</div><div><kbd>R</kbd>เริ่มใหม่</div><div><kbd>M</kbd>เปิด/ปิดเสียง</div><div><kbd>N</kbd>เปิด/ปิด Animation</div>
+        <div><kbd>F</kbd>เต็มจอ</div><div><kbd>Esc</kbd>ออกจากเต็มจอ / กลับหน้าตั้งค่า</div></div></section>`}
+    </div>`;
+    icons();
+    const q = (s) => root.querySelector(s);
+    q('#reload').onclick = () => { S.order = null; load(); };
+    if (!d.divisions.length) return;
+    root.querySelectorAll('[data-div]').forEach((cb) => cb.onchange = () => {
+      S.selected = [...root.querySelectorAll('[data-div]:checked')].map((x) => x.dataset.div);
+    });
+    q('#selall').onclick = () => { S.selected = d.divisions.map((x) => x.divisionId); renderSetup(); };
+    q('#selnone').onclick = () => { S.selected = []; renderSetup(); };
+    q('#useDiv').onchange = (e) => { S.useDivisionOrder = e.target.checked; renderSetup(); };
+    root.querySelectorAll('[data-up]').forEach((b) => b.onclick = () => { const i = +b.dataset.up; [S.order[i - 1], S.order[i]] = [S.order[i], S.order[i - 1]]; renderSetup(); });
+    root.querySelectorAll('[data-down]').forEach((b) => b.onclick = () => { const i = +b.dataset.down; [S.order[i + 1], S.order[i]] = [S.order[i], S.order[i + 1]]; renderSetup(); });
+    q('#tSound').onchange = (e) => { S.sound = e.target.checked; };
+    q('#tAnim').onchange = (e) => { S.animation = e.target.checked; };
+    q('#tScore').onchange = (e) => { S.showScore = e.target.checked; };
+    q('#tPhoto').onchange = (e) => { S.showPhoto = e.target.checked; };
+    q('#start').onclick = start;
+  }
+
+  /* ====================== steps ====================== */
+  function buildSteps() {
+    const steps = [];
+    const divs = S.selected.map((id) => S.data.divisions.find((d) => d.divisionId === id)).filter(Boolean);
+    divs.forEach((d, di) => {
+      steps.push({ type: 'cover', d, divIndex: di });
+      const order = S.useDivisionOrder ? d.settings.announcementOrder : S.order;
+      const seen = new Set();
+      order.forEach((g) => {
+        d.awards.filter((a) => a.group === g).sort((a, b) => a.awardRank - b.awardRank).forEach((a) => {
+          seen.add(a.awardTypeId);
+          a.winners.forEach((w, i) => steps.push({ type: 'award', d, award: a, winner: w, index: i, count: a.winners.length }));
+        });
+      });
+      // รางวัลที่ไม่อยู่ในลำดับ (ไม่ควรเกิด) ประกาศก่อนสรุป
+      d.awards.filter((a) => !seen.has(a.awardTypeId)).forEach((a) => a.winners.forEach((w, i) => steps.push({ type: 'award', d, award: a, winner: w, index: i, count: a.winners.length })));
+      steps.push({ type: 'summary', d });
+    });
+    steps.push({ type: 'end' });
+    return steps;
+  }
+
+  /* ====================== stage ====================== */
+  function start() {
+    if (!S.selected.length) { Swal.fire({ icon: 'warning', title: 'กรุณาเลือกอย่างน้อย 1 ช่วงชั้น', confirmButtonColor: '#790D20' }); return; }
+    FX.unlock(); FX.setEnabled(S.sound);
+    S.steps = buildSteps(); S.pos = 0; S.revealed = new Set();
+    document.body.classList.remove('setup-mode');
+    renderStageShell();
+    goto(0);
+    requestFullscreen();
+  }
+
+  function renderStageShell() {
+    const ev = S.data.event;
+    const snow = Array.from({ length: 22 }, (_, i) => `<b style="left:${(i * 47) % 100}%;animation-duration:${9 + (i % 7) * 1.7}s;animation-delay:-${(i * 1.3) % 12}s;opacity:${0.35 + (i % 5) * 0.12}"></b>`).join('');
+    const stars = Array.from({ length: 26 }, (_, i) => `<i style="left:${(i * 37 + 11) % 100}%;top:${(i * 23 + 5) % 60}%;animation-delay:-${(i * 0.37) % 3}s"></i>`).join('');
+    root.innerHTML = `<div class="stage-wrap" id="stageWrap">
+      <div class="stage ${S.animation ? '' : 'no-anim'}" id="stage" role="region" aria-label="เวทีประกาศรางวัล" aria-live="polite">
+        <div class="sky">${stars}</div><div class="floor"></div>
+        <div class="spot l"></div><div class="spot r"></div><div class="spot c"></div>
+        <div class="curtain left"></div><div class="curtain right"></div><div class="valance"></div>
+        <header class="st-head"><img class="logo" src="${esc(logoSrc())}" alt="" onerror="this.onerror=null;this.src='${BASE}${window.PK_CONFIG.LOGO_FALLBACK}'">
+          <div class="ev"><b>${esc(ev.eventName || 'PK Christmas 2026')}</b><span>“${esc(ev.slogan || 'Give love on Christmas Day')}”</span></div>
+          <div class="live">LIVE AWARD CEREMONY</div></header>
+        <div class="st-label" id="stLabel"></div>
+        <main class="st-content" id="stContent"></main>
+        <div class="sparkles" id="sparkles"></div>
+        <img class="decor tree" src="${BASE}assets/images/decor/tree.svg" alt=""><img class="decor gift" src="${BASE}assets/images/decor/gift.svg" alt="">
+        <img class="decor snowman" src="${BASE}assets/images/decor/snowman.svg" alt=""><img class="decor bell" src="${BASE}assets/images/decor/bell.svg" alt="">
+        <div class="snowfall">${snow}</div>
+        <div class="st-progress" id="stProgress" aria-hidden="true"></div>
+        <canvas class="confetti" id="confetti"></canvas>
+      </div>
+      <div class="cer-controls" id="controls" role="toolbar" aria-label="ปุ่มควบคุมเวที">
+        <button id="cPrev" title="ย้อนกลับ (←)"><i data-lucide="chevron-left"></i><span class="lbl">ก่อนหน้า</span></button>
+        <button id="cMain" class="primary"><i data-lucide="sparkles"></i><span id="cMainLbl">Reveal Winner</span></button>
+        <button id="cNext" title="รางวัลถัดไป (→)"><span class="lbl">ถัดไป</span><i data-lucide="chevron-right"></i></button>
+        <span class="sep"></span>
+        <button id="cHide" title="ซ่อนชื่อ (H)"><i data-lucide="eye-off"></i><span class="lbl">ซ่อน</span></button>
+        <button id="cAll" title="แสดงผลทั้งหมด (A)"><i data-lucide="layout-grid"></i><span class="lbl">ทั้งหมด</span></button>
+        <button id="cRestart" title="เริ่มใหม่ (R)"><i data-lucide="rotate-ccw"></i><span class="lbl">เริ่มใหม่</span></button>
+        <select id="cJump" aria-label="เปลี่ยนรายการ/ช่วงชั้น"></select>
+        <span class="sep"></span>
+        <button id="cSound" aria-pressed="${S.sound}" title="เสียง (M)"><i data-lucide="${S.sound ? 'volume-2' : 'volume-x'}"></i></button>
+        <button id="cAnim" aria-pressed="${S.animation}" title="Animation (N)"><i data-lucide="wand-sparkles"></i></button>
+        <button id="cFull" title="เต็มจอ (F)"><i data-lucide="maximize"></i></button>
+        <button id="cSetup" title="ตั้งค่า"><i data-lucide="settings"></i></button>
+      </div>
+      <div class="cer-offline" id="netState"></div>
+    </div>`;
+    icons();
+    const q = (s) => document.getElementById(s);
+    q('cPrev').onclick = prev; q('cNext').onclick = next; q('cMain').onclick = primary;
+    q('cHide').onclick = hide; q('cAll').onclick = showAll; q('cRestart').onclick = restart;
+    q('cSound').onclick = toggleSound; q('cAnim').onclick = toggleAnim; q('cFull').onclick = toggleFullscreen;
+    q('cSetup').onclick = () => { FX.stop(); renderSetup(); };
+    const jump = q('cJump');
+    jump.innerHTML = S.steps.map((s, i) => s.type === 'cover' ? `<option value="${i}">${esc(s.d.competitionNameTH)} — ${esc(s.d.educationLevelNameTH)}</option>` : '').join('');
+    jump.onchange = () => goto(+jump.value);
+    updateNet();
+  }
+
+  function goto(i) {
+    clearTimeout(S.suspenseTimer); S.suspenseTimer = null;
+    const stage = document.getElementById('stage');
+    if (!stage) return;
+    stage.classList.remove('suspense');
+    S.pos = Math.max(0, Math.min(S.steps.length - 1, i));
+    FX.clearConfetti(document.getElementById('confetti'));
+    render(false);
+  }
+
+  /* ====================== render one step ====================== */
+  const medalSvg = (g) => {
+    const c = { 1: ['#FFF0C2', '#D4AF37', '#8A6A12'], 2: ['#FFFFFF', '#C9C9C9', '#7E7E7E'], 3: ['#F6D7B8', '#C98B4E', '#7A4318'], honorable: ['#FFD2DA', '#C41E3A', '#7A0E22'], special: ['#D8F5E5', '#2F8F5B', '#174D3B'] }[g] || ['#FFF0C2', '#D4AF37', '#8A6A12'];
+    const label = g === 'honorable' ? '★' : g === 'special' ? '✦' : g;
+    return `<svg viewBox="0 0 120 160" aria-hidden="true"><defs><linearGradient id="mg${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset=".55" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient></defs>
+      <path d="M30 0 h22 l14 52 h-22z" fill="#C41E3A"/><path d="M90 0 h-22 l-14 52 h22z" fill="#9E1530"/>
+      <circle cx="60" cy="100" r="50" fill="url(#mg${g})" stroke="${c[0]}" stroke-width="4"/><circle cx="60" cy="100" r="38" fill="none" stroke="${c[2]}" stroke-opacity=".5" stroke-width="2"/>
+      <text x="60" y="117" text-anchor="middle" font-family="Playfair Display, serif" font-size="46" font-weight="700" fill="${c[2]}">${label}</text>
+      <path d="M28 80 q10 -26 34 -30" stroke="#fff" stroke-opacity=".55" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`;
+  };
+
+  function awardTitle(s) {
+    return `<h2 class="aw-title">${esc(s.award.awardNameTH)}</h2>${s.award.awardNameEN ? `<div class="aw-en">${esc(s.award.awardNameEN)}</div>` : ''}${s.count > 1 ? `<div class="aw-count">รางวัลที่ ${s.index + 1} จาก ${s.count}</div>` : ''}`;
+  }
+
+  function winnerHtml(s) {
+    const w = s.winner;
+    const isTeam = !!w.teamName;
+    const mainName = isTeam ? w.teamName : (w.members[0] || {}).name || '';
+    const art = s.award.group === '1' ? `<img class="trophy" src="${BASE}assets/images/decor/trophy.svg" alt="">` : medalSvg(s.award.group);
+    return `<div class="winner">
+      <div class="win-art">${art}</div>
+      ${S.showPhoto && w.photoUrl ? `<img class="win-photo" src="${esc(safeUrl(w.photoUrl))}" alt="">` : ''}
+      <div class="win-text">
+        ${w.contestantNumber ? `<div class="win-meta">หมายเลข ${esc(w.contestantNumber)}${w.country ? ' · ' + esc(w.country) : ''}</div>` : ''}
+        <div class="win-name ${mainName.length > 22 ? 'long' : ''}">${esc(mainName)}</div>
+        ${isTeam ? `<div class="win-members">${w.members.map((m) => `${esc(m.name)} <span>${esc(m.classroomName)}</span>`).join(' · ')}</div>` : `<div class="win-class">${esc((w.members[0] || {}).classroomName || '')}</div>`}
+        ${S.showScore && typeof w.score === 'number' ? `<div class="win-score">${esc(w.score)} คะแนน</div>` : ''}
+      </div></div>`;
+  }
+
+  function render(justRevealed) {
+    const s = S.steps[S.pos];
+    const stage = document.getElementById('stage');
+    const content = document.getElementById('stContent');
+    const label = document.getElementById('stLabel');
+    stage.classList.remove('focus');
+    stage.className = 'stage' + (S.animation ? '' : ' no-anim');
+    label.style.visibility = s.type === 'end' ? 'hidden' : '';
+    if (s.d) label.innerHTML = `${esc(s.d.competitionNameTH)} · <em>${esc(s.d.educationLevelNameTH)}</em>`;
+    const mainLbl = document.getElementById('cMainLbl');
+    let html = '';
+    if (s.type === 'cover') {
+      const multi = S.steps.filter((x) => x.type === 'cover').length > 1;
+      html = `<div class="cv-kicker">${s.divIndex > 0 ? 'Next Category · ประกาศต่อ' : 'Live Award Ceremony'}</div>
+        <img class="cv-trophy" src="${BASE}assets/images/decor/trophy.svg" alt="">
+        <h1 class="cv-title">${esc(s.d.competitionNameTH)}</h1>${s.d.competitionNameEN ? `<div class="cv-sub">${esc(s.d.competitionNameEN)}</div>` : ''}
+        <div><span class="cv-level">${esc(s.d.educationLevelNameTH)}</span></div>
+        <div class="cv-hint">${multi ? `ช่วงชั้นที่ ${s.divIndex + 1} · ` : ''}กด Space หรือ → เพื่อเริ่มประกาศรางวัล</div>`;
+      mainLbl.textContent = 'Start Ceremony';
+    } else if (s.type === 'award') {
+      const shown = S.revealed.has(S.pos);
+      if (!shown) {
+        html = `${awardTitle(s)}<div class="mystery"><b>?</b><small>And the award goes to…</small></div>`;
+        mainLbl.textContent = 'Reveal Winner';
+      } else {
+        stage.classList.add('focus');
+        if (S.animation && justRevealed) stage.classList.add('anim', 'g-' + s.award.group);
+        html = `${awardTitle(s)}${winnerHtml(s)}`;
+        mainLbl.textContent = 'Next Award';
+      }
+    } else if (s.type === 'summary') {
+      const ord = { 1: 0, 2: 1, 3: 2, honorable: 3, special: 4 };
+      const cards = s.d.awards.slice().sort((a, b) => ord[a.group] - ord[b.group]).flatMap((a) => a.winners.map((w) => {
+        const m = { 1: 'm1', 2: 'm2', 3: 'm3', honorable: 'mh', special: 'ms' }[a.group];
+        return `<div class="sum-card ${a.group === '1' ? 'r1' : ''}"><div class="t"><span class="dot-medal ${m}"></span>${esc(a.awardNameTH)}</div>
+          <div class="n">${esc(w.teamName || (w.members[0] || {}).name || '')}</div><div class="c">${w.teamName ? esc(w.members.map((x) => x.name).join(', ')) : esc((w.members[0] || {}).classroomName || '')}</div></div>`;
+      })).join('');
+      html = `<h2 class="sum-title">สรุปผลรางวัล · ${esc(s.d.educationLevelNameTH)}</h2><div class="sum-grid">${cards}</div>`;
+      mainLbl.textContent = S.pos + 1 < S.steps.length - 1 ? 'ช่วงชั้นถัดไป' : 'ปิดพิธี';
+    } else {
+      html = `<img class="cv-trophy" src="${BASE}assets/images/decor/trophy.svg" alt=""><h1 class="end-title">ขอแสดงความยินดี</h1>
+        <div class="cv-sub">กับผู้ได้รับรางวัลทุกท่าน</div><div class="cv-sub" style="margin-top:1.4cqw;font-style:italic">“${esc(S.data.event.slogan || 'Give love on Christmas Day')}”</div>`;
+      mainLbl.textContent = 'จบพิธี';
+    }
+    content.innerHTML = html;
+    // progress dots ของช่วงชั้นปัจจุบัน
+    const prog = document.getElementById('stProgress');
+    const di = s.d ? s.d.divisionId : null;
+    const idxs = S.steps.map((x, i) => (x.d && x.d.divisionId === di && x.type === 'award' ? i : -1)).filter((i) => i >= 0);
+    prog.innerHTML = idxs.map((i) => `<i class="${i === S.pos ? 'on' : S.revealed.has(i) ? 'done' : ''}"></i>`).join('');
+    document.getElementById('cPrev').disabled = S.pos === 0;
+    document.getElementById('cNext').disabled = S.pos >= S.steps.length - 1;
+    const jump = document.getElementById('cJump');
+    const coverIdx = S.steps.map((x, i) => (x.type === 'cover' ? i : -1)).filter((i) => i >= 0 && i <= S.pos).pop();
+    if (coverIdx !== undefined) jump.value = String(coverIdx);
+    if (justRevealed && S.animation) {
+      if (s.award.group === '1') FX.confetti(document.getElementById('confetti'));
+      else if (s.award.group === '2' || s.award.group === '3') FX.confetti(document.getElementById('confetti'), { count: 90, colors: s.award.group === '2' ? ['#FFFFFF', '#C9C9C9', '#F5D28C'] : ['#F6D7B8', '#C98B4E', '#F5D28C'] });
+      sparkles(s.award.group === 'honorable' || s.award.group === 'special' ? 26 : 14);
+    }
+  }
+
+  function sparkles(n) {
+    const box = document.getElementById('sparkles');
+    if (!box) return;
+    box.innerHTML = Array.from({ length: n }, () => `<i style="left:${18 + Math.random() * 64}%;top:${28 + Math.random() * 55}%;animation-delay:${Math.random() * 0.9}s"></i>`).join('');
+    setTimeout(() => { if (box) box.innerHTML = ''; }, 2600);
+  }
+
+  /* ====================== actions ====================== */
+  function reveal() {
+    const s = S.steps[S.pos];
+    if (s.type !== 'award' || S.revealed.has(S.pos)) return;
+    const stage = document.getElementById('stage');
+    if (S.suspenseTimer) { finishReveal(); return; }      // กดซ้ำระหว่างลุ้น = เปิดทันที
+    const suspense = S.animation ? (S.sound ? 1700 : 700) : 0;
+    if (!suspense) { finishReveal(); return; }
+    stage.classList.add('suspense');
+    FX.drumroll(suspense / 1000);
+    S.suspenseTimer = setTimeout(finishReveal, suspense);
+  }
+  function finishReveal() {
+    clearTimeout(S.suspenseTimer); S.suspenseTimer = null;
+    const s = S.steps[S.pos];
+    FX.stop();
+    S.revealed.add(S.pos);
+    render(true);
+    FX.celebrate(s.award.group);
+  }
+  function primary() {
+    const s = S.steps[S.pos];
+    if (s.type === 'award' && !S.revealed.has(S.pos)) reveal();
+    else next();
+  }
+  function next() {
+    const s = S.steps[S.pos];
+    if (s.type === 'award' && !S.revealed.has(S.pos)) { reveal(); return; }   // ไม่ข้ามผู้ชนะโดยไม่เปิดชื่อ
+    if (S.pos < S.steps.length - 1) { FX.stop(); goto(S.pos + 1); }
+  }
+  function prev() { if (S.pos > 0) { FX.stop(); goto(S.pos - 1); } }
+  function hide() { if (S.revealed.delete(S.pos)) { FX.stop(); goto(S.pos); } }
+  function showAll() {
+    const s = S.steps[S.pos];
+    if (!s.d) return;
+    const i = S.steps.findIndex((x) => x.type === 'summary' && x.d.divisionId === s.d.divisionId);
+    S.steps.forEach((x, k) => { if (x.type === 'award' && x.d.divisionId === s.d.divisionId) S.revealed.add(k); });
+    FX.stop(); goto(i);
+  }
+  async function restart() {
+    const r = await Swal.fire({ title: 'เริ่มพิธีใหม่ตั้งแต่ต้น?', icon: 'question', showCancelButton: true, confirmButtonText: 'เริ่มใหม่', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#790D20' });
+    if (!r.isConfirmed) return;
+    S.revealed = new Set(); FX.stop(); goto(0);
+  }
+  function toggleSound() {
+    S.sound = !S.sound; FX.setEnabled(S.sound); if (S.sound) FX.unlock();
+    const b = document.getElementById('cSound'); b.setAttribute('aria-pressed', S.sound); b.innerHTML = `<i data-lucide="${S.sound ? 'volume-2' : 'volume-x'}"></i>`; icons();
+  }
+  function toggleAnim() {
+    S.animation = !S.animation;
+    document.getElementById('cAnim').setAttribute('aria-pressed', S.animation);
+    document.getElementById('stage').classList.toggle('no-anim', !S.animation);
+    if (!S.animation) FX.clearConfetti(document.getElementById('confetti'));
+  }
+  function requestFullscreen() {
+    const el = document.documentElement;
+    if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => { /* ผู้ใช้/เบราว์เซอร์ไม่อนุญาต */ });
+  }
+  function toggleFullscreen() { if (document.fullscreenElement) document.exitFullscreen(); else requestFullscreen(); }
+  function exitStage() { FX.stop(); clearTimeout(S.suspenseTimer); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+
+  /* ====================== keyboard / idle / network ====================== */
+  document.addEventListener('keydown', (e) => {
+    if (!document.getElementById('stage') || document.querySelector('.swal2-container')) return;
+    if (e.target.closest && e.target.closest('select, input, textarea')) return;
+    const k = e.key;
+    if (k === ' ' || k === 'Spacebar') { e.preventDefault(); primary(); }
+    else if (k === 'ArrowRight' || k === 'PageDown') { e.preventDefault(); next(); }
+    else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); prev(); }
+    else if (k === 'f' || k === 'F') toggleFullscreen();
+    else if (k === 'h' || k === 'H') hide();
+    else if (k === 'a' || k === 'A') showAll();
+    else if (k === 'r' || k === 'R') restart();
+    else if (k === 'm' || k === 'M') toggleSound();
+    else if (k === 'n' || k === 'N') toggleAnim();
+    else if (k === 'Escape' && !document.fullscreenElement) { FX.stop(); renderSetup(); }
+    showControls();
+  });
+  function showControls() {
+    const c = document.getElementById('controls'), n = document.getElementById('netState');
+    if (!c) return;
+    c.classList.remove('hide'); if (n) n.classList.remove('hide');
+    document.body.classList.remove('idle');
+    clearTimeout(S.idleTimer);
+    S.idleTimer = setTimeout(() => {
+      if (c.matches(':hover') || document.activeElement === document.getElementById('cJump')) return showControls();
+      c.classList.add('hide'); if (n) n.classList.add('hide'); document.body.classList.add('idle');
+    }, 2800);
+  }
+  ['mousemove', 'touchstart', 'pointerdown'].forEach((ev) => document.addEventListener(ev, showControls, { passive: true }));
+  function updateNet() {
+    const n = document.getElementById('netState');
+    if (!n) return;
+    n.textContent = navigator.onLine === false ? '● ออฟไลน์ — ประกาศต่อได้ (ใช้ผลที่โหลดไว้)' : S.fromCache ? '● ใช้ผลที่โหลดไว้ล่วงหน้า' : `● โหลดผลแล้ว ${fmt.time(S.data.loadedAt)}`;
+  }
+  window.addEventListener('online', updateNet);
+  window.addEventListener('offline', updateNet);
+  document.addEventListener('fullscreenchange', () => { const b = document.getElementById('cFull'); if (b) { b.innerHTML = `<i data-lucide="${document.fullscreenElement ? 'minimize' : 'maximize'}"></i>`; icons(); } });
+
+  document.body.classList.add('ceremony');
+  load();
+};

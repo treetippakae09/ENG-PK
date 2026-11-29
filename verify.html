@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="th" data-base="">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ตรวจสอบเกียรติบัตร — PK Christmas 2026</title>
+  <meta name="theme-color" content="#650D1C">
+  <link rel="icon" href="assets/images/decor/star.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/responsive.css">
+</head>
+<body data-page="verify">
+  <nav class="site-nav" id="site-nav" aria-label="เมนูหลัก"></nav>
+  <header class="page-header"><div class="container">
+    <div class="breadcrumb"><a href="index.html">หน้าแรก</a> / ตรวจสอบเกียรติบัตร</div>
+    <h1>ตรวจสอบเกียรติบัตร</h1><div class="en">Certificate Verification</div>
+    <p class="lead">กรอกเลขที่บนเกียรติบัตร เช่น PK26-A-000123</p></div>
+    <img class="deco" src="assets/images/decor/trophy.svg" alt="" aria-hidden="true"></header>
+  <main id="main" class="section" style="padding-top:40px"><div class="container" style="max-width:620px">
+    <form class="card card-gold-top" id="vf" novalidate><div class="card-body">
+      <label class="form-label" for="vno">เลขที่เกียรติบัตร</label>
+      <div style="display:flex;gap:10px"><input class="form-control en" id="vno" placeholder="PK26-A-000123" style="text-transform:uppercase;letter-spacing:1px" autocomplete="off">
+        <button class="btn btn-primary" id="vbtn"><i data-lucide="search-check"></i> ตรวจสอบ</button></div>
+    </div></form>
+    <div id="vres" style="margin-top:20px" aria-live="polite"></div>
+  </div></main>
+  <footer class="site-footer" id="site-footer"></footer>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js"></script>
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/main.js"></script>
+  <script>
+    window.PKPages = { verify: async function () {
+      const { esc, fmt, icons } = PK;
+      PK.loadSettings().then(PK.applySettings);
+      const res = document.getElementById('vres'), inp = document.getElementById('vno'), btn = document.getElementById('vbtn');
+      const check = async (no) => {
+        if (!no) return;
+        btn.disabled = true; btn.classList.add('is-loading'); res.innerHTML = '';
+        try {
+          const r = await PKApi.get('verifyCertificate', { certificateNumber: no });
+          res.innerHTML = r.valid ? `<div class="card" style="border:2px solid var(--success)"><div class="card-body">
+              <h2 style="color:var(--success);font-size:1.2rem"><i data-lucide="badge-check"></i> เกียรติบัตรถูกต้อง</h2>
+              <dl class="summary-list"><div><dt>เลขที่</dt><dd>${esc(r.certificateNumber)}</dd></div><div><dt>ผู้รับ</dt><dd>${esc(r.name)}</dd></div>
+              <div><dt>${r.certificateType === 'award' ? 'รางวัล' : 'ประเภท'}</dt><dd>${esc(r.awardNameTH)}</dd></div><div><dt>รายการ</dt><dd>${esc(r.competitionNameTH)}</dd></div>
+              <div><dt>ช่วงชั้น</dt><dd>${esc(r.educationLevelNameTH)}</dd></div><div><dt>ออกเมื่อ</dt><dd>${esc(fmt.date(r.issuedAt))}</dd></div></dl></div></div>`
+            : `<div class="error-summary"><b>ไม่ผ่านการตรวจสอบ</b><br>${esc(r.message)}</div>`;
+        } catch (err) { res.innerHTML = `<div class="error-summary">${esc(err.message)}</div>`; }
+        finally { btn.disabled = false; btn.classList.remove('is-loading'); icons(); }
+      };
+      document.getElementById('vf').onsubmit = (e) => { e.preventDefault(); check(inp.value.trim()); };
+      const q = new URLSearchParams(location.search).get('no');
+      if (q) { inp.value = q; check(q); }
+    } };
+  </script>
+</body>
+</html>

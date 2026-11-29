@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="th" data-base="">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PK Christmas 2026 — โรงเรียนพิทยาลงกรณ์พิทยาคม</title>
+  <meta name="description" content="PK Christmas 2026 “Give love on Christmas Day” ระบบบริหารจัดการกิจกรรมและการแข่งขัน โรงเรียนพิทยาลงกรณ์พิทยาคม">
+  <meta name="theme-color" content="#650D1C">
+  <link rel="icon" href="assets/images/decor/star.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=Poppins:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/responsive.css">
+</head>
+<body data-page="home">
+  <a class="sr-only" href="#main">ข้ามไปยังเนื้อหาหลัก</a>
+  <nav class="site-nav" id="site-nav" aria-label="เมนูหลัก"></nav>
+
+  <main id="main">
+    <!-- Banner (เปลี่ยนได้ที่ Admin › ตั้งค่าเว็บไซต์ › แบนเนอร์หน้าแรก) -->
+    <div class="hero-banner" id="hero-banner">
+      <img id="hero-banner-img" src="assets/images/hero-banner.webp" alt="PK Christmas 2026 — Give love on Christmas Day" width="2000" height="667" fetchpriority="high"
+           onerror="this.closest('.hero-banner').hidden=true;document.querySelector('.hero').classList.remove('has-banner')">
+    </div>
+    <!-- Hero -->
+    <section class="hero has-banner" aria-labelledby="hero-title">
+      <div id="hero-bg"></div>
+      <div class="container">
+        <div>
+          <img id="hero-logo" class="hero-logo" src="assets/images/school-logo.png" alt="ตราโรงเรียนพิทยาลงกรณ์พิทยาคม"
+               onerror="this.onerror=null;this.src='assets/images/school-logo-placeholder.svg'">
+          <div class="hero-kicker">International Christmas Festival</div>
+          <h1 id="hero-title">PK Christmas 2026</h1>
+          <div class="hero-slogan" id="hero-slogan">“Give love on Christmas Day”</div>
+          <div class="hero-school" id="hero-school">โรงเรียนพิทยาลงกรณ์พิทยาคม</div>
+          <p id="hero-welcome" class="hidden" style="max-width:560px;opacity:.9"></p>
+          <div class="hero-date hidden" id="hero-date"></div>
+          <div class="countdown" id="countdown" aria-live="polite">
+            <div class="cd-box skeleton" style="height:66px"></div><div class="cd-box skeleton" style="height:66px"></div>
+            <div class="cd-box skeleton" style="height:66px"></div><div class="cd-box skeleton" style="height:66px"></div>
+          </div>
+          <div class="cd-note hidden" id="cd-note"></div>
+          <div class="hero-actions">
+            <a class="btn btn-gold btn-lg" href="registration.html" data-module="module_registration"><i data-lucide="pen-line"></i> สมัครแข่งขัน</a>
+            <a class="btn btn-ghost-light btn-lg" href="competitions.html" data-module="module_competitions"><i data-lucide="trophy"></i> ดูรายการแข่งขัน</a>
+            <a class="btn btn-red btn-lg" href="award-ceremony.html" data-module="module_ceremony"><i data-lucide="sparkles"></i> เวทีประกาศรางวัล</a>
+          </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <img class="art-star" src="assets/images/decor/star.svg" alt="">
+          <img class="art-bell" src="assets/images/decor/bell.svg" alt="">
+          <img class="art-tree" src="assets/images/decor/tree.svg" alt="">
+          <img class="art-gift" src="assets/images/decor/gift.svg" alt="">
+          <img class="art-snowman" src="assets/images/decor/snowman.svg" alt="">
+        </div>
+      </div>
+      <svg class="hero-wave" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="M0 40 C240 80 480 0 720 30 C960 60 1200 10 1440 40 V70 H0 Z"/></svg>
+    </section>
+
+    <!-- Current status -->
+    <div class="container">
+      <section class="status-panel" aria-label="สถานะกิจกรรมปัจจุบัน">
+        <div class="status-main">
+          <div class="label">Current Status · สถานะงาน</div>
+          <div class="value" id="status-value"><span class="skeleton sk-line" style="display:block;width:80%;height:26px"></span></div>
+          <div class="value-en" id="status-value-en"></div>
+        </div>
+        <div class="now-list" id="now-list" aria-live="polite">
+          <div class="skeleton sk-line" style="height:54px"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Quick access -->
+    <section class="section" aria-labelledby="quick-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Quick Access</span>
+          <h2 id="quick-title">เข้าถึงระบบอย่างรวดเร็ว</h2>
+        </div>
+        <div class="quick-grid">
+          <a class="quick-card reveal" href="competitions.html" data-module="module_competitions"><span class="qi"><i data-lucide="trophy"></i></span><h3>รายการแข่งขัน</h3><small>Competitions</small><img class="deco" src="assets/images/decor/trophy.svg" alt=""></a>
+          <a class="quick-card reveal" href="registration.html" data-module="module_registration"><span class="qi"><i data-lucide="pen-line"></i></span><h3>สมัครแข่งขัน</h3><small>Registration</small><img class="deco" src="assets/images/decor/gift.svg" alt=""></a>
+          <a class="quick-card reveal" href="participants.html" data-module="module_participants"><span class="qi"><i data-lucide="users"></i></span><h3>รายชื่อผู้สมัคร</h3><small>Participants</small><img class="deco" src="assets/images/decor/snowman.svg" alt=""></a>
+          <a class="quick-card reveal" href="calendar.html" data-module="module_calendar"><span class="qi"><i data-lucide="calendar-days"></i></span><h3>ปฏิทินกิจกรรม</h3><small>Calendar</small><img class="deco" src="assets/images/decor/bell.svg" alt=""></a>
+          <a class="quick-card reveal" href="news.html" data-module="module_news"><span class="qi"><i data-lucide="megaphone"></i></span><h3>ประชาสัมพันธ์</h3><small>News</small><img class="deco" src="assets/images/decor/star.svg" alt=""></a>
+          <a class="quick-card reveal" href="results.html" data-module="module_results"><span class="qi"><i data-lucide="medal"></i></span><h3>ประกาศผล</h3><small>Results</small><img class="deco" src="assets/images/decor/trophy.svg" alt=""></a>
+          <a class="quick-card featured reveal" href="fashion-show.html" data-module="module_fashionShow"><span class="qi"><i data-lucide="sparkles"></i></span><h3>World Culture Fashion Show</h3><small>International Runway</small><img class="deco" src="assets/images/decor/star.svg" alt=""></a>
+          <a class="quick-card featured reveal" href="award-ceremony.html" data-module="module_ceremony"><span class="qi"><i data-lucide="award"></i></span><h3>เวทีประกาศรางวัล</h3><small>Live Award Ceremony</small><img class="deco" src="assets/images/decor/trophy.svg" alt=""></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Statistics -->
+    <section class="section section-alt" id="stats-section" aria-labelledby="stats-title">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Statistics</span>
+          <h2 id="stats-title">สถิติการแข่งขัน</h2>
+          <p>ข้อมูลจริงจากระบบรับสมัคร อัปเดตอัตโนมัติ (นับผู้สมัครประเภทเดี่ยวแยกจากจำนวนทีม)</p>
+        </div>
+        <div class="stats-grid" id="stats-grid">
+          <div class="skeleton sk-card" style="height:130px"></div><div class="skeleton sk-card" style="height:130px"></div>
+          <div class="skeleton sk-card" style="height:130px"></div><div class="skeleton sk-card" style="height:130px"></div>
+          <div class="skeleton sk-card" style="height:130px"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Latest news -->
+    <section class="section" aria-labelledby="news-title" data-module="module_news">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Latest News</span>
+          <h2 id="news-title">ข่าวประชาสัมพันธ์ล่าสุด</h2>
+        </div>
+        <div class="news-grid" id="news-grid">
+          <div class="skeleton sk-card"></div><div class="skeleton sk-card"></div><div class="skeleton sk-card"></div>
+        </div>
+        <p class="text-center" style="margin-top:28px"><a class="btn btn-outline" href="news.html">ดูข่าวทั้งหมด <i data-lucide="arrow-right"></i></a></p>
+      </div>
+    </section>
+
+    <!-- Upcoming -->
+    <section class="section section-alt" aria-labelledby="upcoming-title" data-module="module_calendar">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Upcoming Events</span>
+          <h2 id="upcoming-title">กิจกรรมที่กำลังจะมาถึง</h2>
+        </div>
+        <div class="event-list" id="event-list">
+          <div class="skeleton" style="height:76px"></div><div class="skeleton" style="height:76px"></div><div class="skeleton" style="height:76px"></div>
+        </div>
+        <p class="text-center" style="margin-top:28px"><a class="btn btn-outline" href="calendar.html">ดูปฏิทินกิจกรรม <i data-lucide="calendar-days"></i></a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="site-footer"></footer>
+
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js"></script>
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/main.js"></script>
+  <script src="assets/js/home.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+/* PK Christmas 2026 — World Culture Fashion Show */
+.fs-hero { background: radial-gradient(120% 120% at 50% 0%, #3A0710 0%, #650D1C 45%, #2A0409 100%); color: var(--ivory); padding: 56px 0 70px; text-align: center; position: relative; overflow: hidden; }
+.fs-hero::after { content: ''; position: absolute; left: 50%; bottom: -40px; transform: translateX(-50%); width: 80%; height: 120px; background: radial-gradient(ellipse at center, rgba(245,210,140,.35), transparent 70%); }
+.fs-hero h1 { font-family: var(--font-display); font-size: clamp(2rem, 6vw, 3.6rem); letter-spacing: 3px; background: var(--gold-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; margin: 6px 0; }
+.fs-hero .sub { letter-spacing: 6px; text-transform: uppercase; font-family: var(--font-en); font-size: .8rem; color: var(--champagne); }
+.fs-runway { height: 6px; width: min(520px, 80%); margin: 18px auto 0; border-radius: 999px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
+.fs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+.fs-card { background: #fff; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow-sm); transition: transform .25s var(--ease), box-shadow .25s; }
+.fs-card:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
+.fs-photo { aspect-ratio: 3 / 4; background: var(--red-gradient); position: relative; display: grid; place-items: center; }
+.fs-photo img.ph { width: 40%; opacity: .9; }
+.fs-photo img.real { width: 100%; height: 100%; object-fit: cover; }
+.fs-no { position: absolute; top: 10px; left: 10px; width: 48px; height: 48px; border-radius: 50%; background: var(--gold-gradient); color: var(--deep-red); font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; display: grid; place-items: center; box-shadow: var(--shadow); }
+.fs-order { position: absolute; bottom: 10px; right: 10px; }
+.fs-body { padding: 14px 16px; }
+.fs-body h3 { font-size: 1.02rem; margin: 0 0 2px; color: var(--burgundy); }
+.fs-country { font-weight: 600; color: var(--xmas-red); font-size: .9rem; }
+.fs-body p { font-size: .85rem; color: var(--text-muted); margin: 6px 0 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

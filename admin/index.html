@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="th" data-base="../">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin Login — PK Christmas 2026</title>
+  <meta name="theme-color" content="#650D1C">
+  <link rel="icon" href="../assets/images/decor/star.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@400;500;600;700&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <link rel="stylesheet" href="../assets/css/admin.css">
+</head>
+<body class="admin">
+  <main class="login-page">
+    <img class="login-deco" src="../assets/images/decor/tree.svg" alt="" style="width:220px;left:4%;bottom:-10px">
+    <img class="login-deco" src="../assets/images/decor/gift.svg" alt="" style="width:120px;right:6%;bottom:20px">
+    <img class="login-deco" src="../assets/images/decor/star.svg" alt="" style="width:70px;right:14%;top:10%">
+
+    <form class="login-card" id="login-form" novalidate>
+      <img class="logo" src="../assets/images/school-logo.png" alt="ตราโรงเรียนพิทยาลงกรณ์พิทยาคม"
+           onerror="this.onerror=null;this.src='../assets/images/school-logo-placeholder.svg'">
+      <h1>Admin Login</h1>
+      <p class="sub">เข้าสู่ระบบผู้ดูแล · PK Christmas 2026</p>
+
+      <div id="login-alert"></div>
+
+      <div class="form-group">
+        <label class="form-label" for="username">ชื่อผู้ใช้ <span class="en muted">Username</span></label>
+        <div class="input-icon"><i data-lucide="user"></i>
+          <input class="form-control" id="username" name="username" autocomplete="username" required autofocus></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="password">รหัสผ่าน <span class="en muted">Password</span></label>
+        <div class="input-icon"><i data-lucide="lock"></i>
+          <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required>
+          <button type="button" class="pw-toggle" aria-label="แสดงรหัสผ่าน"><i data-lucide="eye"></i></button></div>
+      </div>
+      <button class="btn btn-primary btn-block btn-lg" type="submit" id="login-btn"><i data-lucide="log-in"></i> เข้าสู่ระบบ</button>
+      <p class="text-center" style="margin:18px 0 0;font-size:.9rem"><a href="../index.html"><i data-lucide="arrow-left" style="width:14px;vertical-align:-2px"></i> กลับหน้าเว็บไซต์</a></p>
+    </form>
+  </main>
+
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js"></script>
+  <script src="../assets/js/config.js"></script>
+  <script src="../assets/js/api.js"></script>
+  <script>
+    (function () {
+      if (window.lucide) lucide.createIcons();
+      const form = document.getElementById('login-form');
+      const btn = document.getElementById('login-btn');
+      const alertBox = document.getElementById('login-alert');
+      const showAlert = (msg) => {
+        alertBox.innerHTML = '';
+        const div = document.createElement('div');
+        div.className = 'alert alert-danger';
+        div.textContent = msg;
+        alertBox.appendChild(div);
+      };
+      if (PKApi.Session.token) location.replace('dashboard.html');
+      if (!PKApi.isConfigured()) showAlert('ยังไม่ได้ตั้งค่า API_URL ใน assets/js/config.js — ดู SETUP_GUIDE.md');
+      if (new URLSearchParams(location.search).get('expired')) showAlert('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+
+      document.querySelector('.pw-toggle').addEventListener('click', (e) => {
+        const pw = document.getElementById('password');
+        pw.type = pw.type === 'password' ? 'text' : 'password';
+        e.currentTarget.setAttribute('aria-label', pw.type === 'password' ? 'แสดงรหัสผ่าน' : 'ซ่อนรหัสผ่าน');
+      });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = form.username.value.trim();
+        const password = form.password.value;
+        if (!username || !password) { showAlert('กรุณากรอกชื่อผู้ใช้และรหัสผ่าน'); return; }
+        btn.classList.add('is-loading'); btn.disabled = true;
+        try {
+          const data = await PKApi.post('adminLogin', { username, password }, { auth: false });
+          PKApi.Session.set(data.token, { admin: data.admin, expiresAt: data.expiresAt, mustChangePassword: data.mustChangePassword });
+          location.replace('dashboard.html');
+        } catch (err) {
+          showAlert(err.message);
+          form.password.value = '';
+          form.password.focus();
+        } finally {
+          btn.classList.remove('is-loading'); btn.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
