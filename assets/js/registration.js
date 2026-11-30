@@ -23,7 +23,7 @@ window.PKPages.registration = function () {
   };
 
   /* ====================== helpers ====================== */
-  const mode = () => (S.comp.competitionType === 'team' ? PKComp.mixMode(S.div.eligibility) : 'I');
+  const mode = () => (PKComp.isFree(S.comp) ? 'F' : S.comp.competitionType === 'team' ? PKComp.mixMode(S.div.eligibility) : 'I');
   const range = () => PKComp.memberRange(S.comp, S.div);
   const allowedGrades = () => {
     const names = PKComp.gradeNames(S.div, S.idx);
@@ -50,8 +50,8 @@ window.PKPages.registration = function () {
     const m = mode();
     return S.form.members.map((x) => ({
       studentName: x.studentName.trim().replace(/\s+/g, ' '),
-      gradeId: m === 'C' || m === 'B' ? S.form.teamGradeId : x.gradeId,
-      classroomId: m === 'C' ? S.form.teamClassroomId : x.classroomId
+      gradeId: m === 'F' ? '' : m === 'C' || m === 'B' ? S.form.teamGradeId : x.gradeId,
+      classroomId: m === 'F' ? '' : m === 'C' ? S.form.teamClassroomId : x.classroomId
     }));
   }
 
@@ -69,8 +69,8 @@ window.PKPages.registration = function () {
       const lb = S.comp.competitionType === 'team' ? `สมาชิกคนที่ ${i + 1}: ` : '';
       if (x.studentName.length < 3) errs.push(lb + 'กรุณากรอกชื่อ–นามสกุล');
       else if (!/\s/.test(x.studentName)) errs.push(lb + 'กรุณากรอกทั้งชื่อและนามสกุล');
-      if (m !== 'C' && m !== 'B' && !x.gradeId) errs.push(lb + 'กรุณาเลือกระดับชั้น');
-      if (m !== 'C' && !x.classroomId) errs.push(lb + 'กรุณาเลือกห้องเรียน');
+      if (m !== 'C' && m !== 'B' && m !== 'F' && !x.gradeId) errs.push(lb + 'กรุณาเลือกระดับชั้น');
+      if (m !== 'C' && m !== 'F' && !x.classroomId) errs.push(lb + 'กรุณาเลือกห้องเรียน');
       const k = x.studentName.toLowerCase() + '|' + x.gradeId;
       if (x.studentName && seen[k]) errs.push(lb + 'ชื่อซ้ำกับสมาชิกคนอื่นในทีม');
       seen[k] = true;
@@ -163,7 +163,9 @@ window.PKPages.registration = function () {
     const nameField = `<div class="form-group"><label class="form-label" for="m-name-${i}">ชื่อ–นามสกุล <span class="req">*</span></label>
       <input class="form-control" id="m-name-${i}" data-m="${i}" data-f="studentName" value="${esc(x.studentName)}" placeholder="เช่น เด็กหญิงใจดี รักเรียน" autocomplete="off" maxlength="120"></div>`;
     let rest = '';
-    if (m === 'A' || m === 'I') {
+    if (m === 'F') {
+      rest = ''; // แข่งแบบอิสระ: กรอกเฉพาะชื่อ–นามสกุล
+    } else if (m === 'A' || m === 'I') {
       rest = `<div class="form-group"><label class="form-label" for="m-grade-${i}">ระดับชั้น <span class="req">*</span></label>
           <select class="form-control" id="m-grade-${i}" data-m="${i}" data-f="gradeId">${gradeOptions(x.gradeId)}</select></div>
         <div class="form-group"><label class="form-label" for="m-room-${i}">ห้องเรียน <span class="req">*</span></label>
@@ -197,6 +199,7 @@ window.PKPages.registration = function () {
         <div class="form-group"><label class="form-label" for="t-name">ชื่อทีม <span class="req">*</span></label><input class="form-control" id="t-name" data-t="teamName" value="${esc(f.teamName)}" maxlength="100" autocomplete="off"></div>
         ${teamSel}</div></div>` : ''}
       <h3 style="font-size:1.05rem;color:var(--burgundy)">${team ? `สมาชิกทีม (${f.members.length}/${r.max})` : 'ข้อมูลผู้เข้าแข่งขัน'}</h3>
+      ${m === 'F' && !team ? `<div class="alert alert-info"><i data-lucide="info"></i><div>${esc(PKComp.MODE_TEXT.F)}</div></div>` : ''}
       <div id="members">${f.members.map(memberCard).join('')}</div>
       ${team && f.members.length < r.max ? '<button type="button" class="btn btn-outline btn-sm" data-act="add-member"><i data-lucide="user-plus"></i> เพิ่มสมาชิก</button>' : ''}
       <div class="card" style="margin-top:20px"><div class="card-body">
@@ -216,7 +219,7 @@ window.PKPages.registration = function () {
 
   /* ---------- Step 4 ---------- */
   function step4() {
-    const f = S.form; const team = S.comp.competitionType === 'team';
+    const f = S.form; const team = S.comp.competitionType === 'team'; const m = mode();
     const members = buildMembers();
     return `<div class="card"><div class="card-body">
       <h2 style="font-size:1.2rem;color:var(--burgundy)">ตรวจสอบข้อมูลก่อนส่ง</h2>
@@ -227,7 +230,7 @@ window.PKPages.registration = function () {
         <div><dt>ผู้ติดต่อ</dt><dd>${esc(f.contactName)}${f.contactPhone ? ' · ' + esc(f.contactPhone) : ''}</dd></div>
       </dl>
       <table class="part-table" style="margin-top:16px"><thead><tr><th>#</th><th>ชื่อ–นามสกุล</th><th>ระดับชั้น / ห้อง</th></tr></thead><tbody>
-        ${members.map((x, i) => `<tr><td class="no">${i + 1}</td><td>${esc(x.studentName)}</td><td>${esc((S.idx.rooms[x.classroomId] || {}).classroomName || '')}</td></tr>`).join('')}
+        ${members.map((x, i) => `<tr><td class="no">${i + 1}</td><td>${esc(x.studentName)}</td><td>${esc((S.idx.rooms[x.classroomId] || {}).classroomName || (m === 'F' ? 'แข่งแบบอิสระ' : ''))}</td></tr>`).join('')}
       </tbody></table>
       <div id="submit-err" style="margin-top:14px"></div>
       <div style="display:flex;justify-content:space-between;gap:10px;margin-top:20px;flex-wrap:wrap">
@@ -249,7 +252,7 @@ window.PKPages.registration = function () {
         <div><dt>รายการ</dt><dd>${esc(r.competitionNameTH)}</dd></div>
         <div><dt>ช่วงชั้น</dt><dd>${esc(r.educationLevelNameTH)}</dd></div>
         ${r.teamName ? `<div><dt>ชื่อทีม</dt><dd>${esc(r.teamName)}</dd></div>` : ''}
-        ${r.members.map((x, i) => `<div><dt>${r.members.length > 1 ? 'สมาชิก ' + (i + 1) : 'ผู้เข้าแข่งขัน'}</dt><dd>${esc(x.studentName)} <span class="muted">(${esc(x.classroomName)})</span></dd></div>`).join('')}
+        ${r.members.map((x, i) => `<div><dt>${r.members.length > 1 ? 'สมาชิก ' + (i + 1) : 'ผู้เข้าแข่งขัน'}</dt><dd>${esc(x.studentName)}${x.classroomName ? ` <span class="muted">(${esc(x.classroomName)})</span>` : ''}</dd></div>`).join('')}
         <div><dt>ส่งเมื่อ</dt><dd>${esc(fmt.dateTime(r.submittedAt))}</dd></div>
       </dl>
     </div></div>`;

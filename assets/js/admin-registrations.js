@@ -57,7 +57,7 @@
         <td><code>${esc(r.registrationCode || '-')}</code></td>
         <td>${esc(r.competitionNameTH)}<div class="member-line">${esc(r.educationLevelNameTH)}</div></td>
         <td>${r.teamName ? `<strong>${esc(r.teamName)}</strong> ` : ''}${r.isMixedGrades ? '<span class="status-chip finalized">คละชั้น</span>' : r.isMixedClassrooms ? '<span class="status-chip active">คละห้อง</span>' : ''}
-          ${r.members.map((m) => `<div class="member-line">${esc(m.studentName)} · ${esc(m.classroomName)}</div>`).join('')}</td>
+          ${r.members.map((m) => `<div class="member-line">${esc(m.studentName)}${m.classroomName ? ' · ' + esc(m.classroomName) : ''}</div>`).join('')}</td>
         <td>${esc(r.contactName)}<div class="member-line">${esc(r.contactPhone || '')}</div></td>
         <td><span class="status-chip ${esc(r.status)}">${esc(STATUS[r.status])}</span>${r.hasLockedResult ? '<div><span class="status-chip ceremony_ready" title="มีผลรางวัลที่ยืนยันแล้ว">มีผลรางวัล</span></div>' : ''}
           ${r.statusNote ? `<div class="member-line" title="${esc(r.statusNote)}">📝 ${esc(r.statusNote.slice(0, 30))}</div>` : ''}</td>
@@ -130,21 +130,21 @@
       const d = await PKApi.post('getDuplicateReport', { competitionId: F.competitionId });
       Swal.fire({ title: 'ตรวจผู้สมัครซ้ำ', width: 760, confirmButtonColor: '#790D20', confirmButtonText: 'ปิด',
         html: d.issues.length ? `<div style="text-align:left;max-height:60vh;overflow:auto">${d.issues.map((i) => `<div style="margin-bottom:14px"><b style="color:#C41E3A">${esc(i.label)}</b>
-          <ul>${i.entries.map((e) => `<li>${esc(e.studentName)} (${esc(e.classroomName)}) — ${esc(e.competitionNameTH)} <code>${esc(e.registrationCode)}</code> · ${esc(STATUS[e.status])}</li>`).join('')}</ul></div>`).join('')}</div>`
+          <ul>${i.entries.map((e) => `<li>${esc(e.studentName)}${e.classroomName ? ` (${esc(e.classroomName)})` : ''} — ${esc(e.competitionNameTH)} <code>${esc(e.registrationCode)}</code> · ${esc(STATUS[e.status])}</li>`).join('')}</ul></div>`).join('')}</div>`
           : '<p>ไม่พบผู้สมัครที่น่าจะซ้ำ</p><p style="font-size:.85rem;color:#666">ระบบเทียบชื่อโดยไม่สนคำนำหน้า/ช่องว่าง (ชื่อสะกดต่างกันจะไม่ถูกจับ)</p>' });
     } catch (err) { showApiError(err); }
   }
 
   /* ---------------- Editor ---------------- */
-  function memberRow(m, i, levelId) {
+  function memberRow(m, i, levelId, free) {
     const grades = gradesAll().filter((g) => !levelId || g.educationLevelId === levelId);
     return `<div class="member-card" data-row="${i}" data-pid="${esc(m.participantId || '')}">
       <h4>สมาชิก ${i + 1}${m.participantId ? '' : ' <span class="status-chip finalized">ใหม่</span>'}</h4>
       <button type="button" class="btn btn-sm btn-outline remove" data-del="${i}" aria-label="ลบสมาชิก"><i data-lucide="trash-2"></i></button>
       <div class="form-row">
         <div class="form-group"><label class="form-label">ชื่อ–นามสกุล</label><input class="form-control" data-m="studentName" value="${esc(m.studentName || '')}"></div>
-        <div class="form-group"><label class="form-label">ระดับชั้น</label><select class="form-control" data-m="gradeId"><option value="">—</option>${grades.map((g) => `<option value="${esc(g.gradeId)}" ${g.gradeId === m.gradeId ? 'selected' : ''}>${esc(g.gradeName)}</option>`).join('')}</select></div>
-        <div class="form-group"><label class="form-label">ห้อง</label><select class="form-control" data-m="classroomId"><option value="">—</option>${roomsOf(m.gradeId).map((r) => `<option value="${esc(r.classroomId)}" ${r.classroomId === m.classroomId ? 'selected' : ''}>${esc(r.classroomName)}</option>`).join('')}</select></div>
+        ${free ? '<div class="form-group"><span class="form-label">ระดับชั้น / ห้อง</span><div class="locked-field">แข่งแบบอิสระ (ไม่ต้องกรอก)</div></div>' : `<div class="form-group"><label class="form-label">ระดับชั้น</label><select class="form-control" data-m="gradeId"><option value="">—</option>${grades.map((g) => `<option value="${esc(g.gradeId)}" ${g.gradeId === m.gradeId ? 'selected' : ''}>${esc(g.gradeName)}</option>`).join('')}</select></div>
+        <div class="form-group"><label class="form-label">ห้อง</label><select class="form-control" data-m="classroomId"><option value="">—</option>${roomsOf(m.gradeId).map((r) => `<option value="${esc(r.classroomId)}" ${r.classroomId === m.classroomId ? 'selected' : ''}>${esc(r.classroomName)}</option>`).join('')}</select></div>`}
       </div></div>`;
   }
 
@@ -182,13 +182,15 @@
 
     const drawMembers = () => {
       const d = divOf(st.divisionId), c = compOf(st.divisionId);
-      form.querySelector('#members').innerHTML = st.members.map((m, i) => memberRow(m, i, d && d.educationLevelId)).join('');
+      const free = !!c && c.participantInfoMode === 'free';
+      form.querySelector('#members').innerHTML = st.members.map((m, i) => memberRow(m, i, d && d.educationLevelId, free)).join('');
       const team = c && c.competitionType === 'team';
       form.querySelector('.team-field').hidden = c ? !team : false;
       const e = (d && d.eligibility) || {};
       const min = team ? (e.minMembers || c.minMembers) : 1, max = team ? (e.maxMembers || c.maxMembers) : 1;
       form.querySelector('#madd').hidden = !c || st.members.length >= max;
-      form.querySelector('#cond').innerHTML = c ? `${team ? `ทีม ${min}–${max} คน · ${e.allowMixedGrades ? 'คละระดับชั้นและห้องได้' : e.allowMixedClassrooms ? 'ระดับชั้นเดียวกัน คละห้องได้' : 'ห้องเรียนเดียวกันเท่านั้น'}` : 'ประเภทเดี่ยว 1 คน'} · ไม่อนุญาตคละ ม.ต้น/ม.ปลาย` : 'เลือกรายการก่อน';
+      const modeText = free ? 'แข่งแบบอิสระ (ไม่ต้องกรอกระดับชั้น)' : e.allowMixedGrades ? 'แบบยืดหยุ่น (ต่างชั้น ต่างห้องได้)' : e.allowMixedClassrooms ? 'ชั้นเดียวกัน ต่างห้องได้' : 'แบบต้องอยู่ชั้นเดียวกัน ห้องด้วยกัน';
+      form.querySelector('#cond').innerHTML = c ? `${team ? `ทีม ${min}–${max} คน · ${modeText}` : 'ประเภทเดี่ยว 1 คน' + (free ? ' · ' + modeText : '')}${free ? '' : ' · ไม่อนุญาตคละ ม.ต้น/ม.ปลาย'}` : 'เลือกรายการก่อน';
       form.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => { st.members.splice(Number(b.dataset.del), 1); drawMembers(); });
       icons();
     };

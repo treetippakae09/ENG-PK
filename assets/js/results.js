@@ -9,7 +9,7 @@ window.PKPages.results = function () {
   const S = { data: null, comp: param('competitionId') || '', level: '' };
 
   const winnerHtml = (w, compact) => `${w.teamName ? `<h4>${esc(w.teamName)}</h4>` : ''}
-    <ul>${w.members.map((m) => `<li>${w.teamName ? '' : '<strong>'}${esc(m.name)}${w.teamName ? '' : '</strong>'} <span>· ${esc(m.classroomName)}</span></li>`).join('')}</ul>
+    <ul>${w.members.map((m) => `<li>${w.teamName ? '' : '<strong>'}${esc(m.name)}${w.teamName ? '' : '</strong>'}${m.classroomName ? ` <span>· ${esc(m.classroomName)}</span>` : ''}</li>`).join('')}</ul>
     ${w.score !== null && w.score !== undefined ? `<span class="score-tag">${esc(w.score)} คะแนน</span>` : ''}`;
 
   function podium(awards) {

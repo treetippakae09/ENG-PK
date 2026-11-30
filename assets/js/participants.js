@@ -53,7 +53,7 @@ window.PKPages.participants = function () {
       (!S.room || e.members.some((m) => m.classroomId === S.room)) &&
       (!q || (e.teamName + ' ' + e.members.map((m) => m.name).join(' ')).toLowerCase().includes(q)));
     if (S.sort === 'name') list = list.slice().sort((a, b) => (a.teamName || a.members[0].name).localeCompare(b.teamName || b.members[0].name, 'th'));
-    else if (S.sort === 'room') list = list.slice().sort((a, b) => a.members[0].classroomName.localeCompare(b.members[0].classroomName, 'th', { numeric: true }));
+    else if (S.sort === 'room') list = list.slice().sort((a, b) => (a.members[0].classroomName || '').localeCompare(b.members[0].classroomName || '', 'th', { numeric: true }));
     return list;
   }
 
@@ -63,7 +63,7 @@ window.PKPages.participants = function () {
         <div class="th"><span class="no">${e.entryNo}</span><div><h4>${esc(e.teamName || 'ทีม ' + e.entryNo)}</h4>
           <div class="tags"><span class="badge">${e.memberCount} คน</span><span class="status-pill ${esc(e.status)}" style="font-size:.72rem;padding:2px 10px">${esc(e.statusLabel)}</span>
           ${e.isMixedGrades ? '<span class="badge badge-blue">คละระดับชั้น</span>' : e.isMixedClassrooms ? '<span class="badge badge-green">คละห้องเรียน</span>' : ''}</div></div></div>
-        <ol>${e.members.map((m) => `<li ${S.room && m.classroomId === S.room ? 'style="font-weight:600"' : ''}>${esc(m.name)} <span>· ${esc(m.classroomName)}</span></li>`).join('')}</ol>
+        <ol>${e.members.map((m) => `<li ${S.room && m.classroomId === S.room ? 'style="font-weight:600"' : ''}>${esc(m.name)}${m.classroomName ? ` <span>· ${esc(m.classroomName)}</span>` : ''}</li>`).join('')}</ol>
       </article>`).join('')}</div>`;
     }
     return `<table class="part-table"><thead><tr><th>ลำดับ</th><th>ชื่อ–นามสกุล</th><th>ระดับชั้น / ห้อง</th><th>สถานะ</th></tr></thead><tbody>

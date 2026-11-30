@@ -8,7 +8,7 @@
 
 const SPREADSHEET_ID = '13dvCcgFGYNBkveHeg-hy9PudP1qKhmoW9ScnhLk6VII';
 const TIMEZONE = 'Asia/Bangkok';
-const CURRENT_SCHEMA_VERSION = 3;
+const CURRENT_SCHEMA_VERSION = 4;
 
 function getDatabase() {
   return SpreadsheetApp.openById(SPREADSHEET_ID);
@@ -25,7 +25,9 @@ const SCHEMA = {
     'rules', 'attachmentUrl', 'coverImageUrl', 'coordinator', 'contactInfo', 'maxCompetitionsPerStudent',
     'status', 'sortOrder', 'createdAt', 'updatedAt',
     // v3: รหัสรายการที่แอดมินกำหนดเอง (เช่น C01) แยกจาก competitionId (UUID) + เกณฑ์การตัดสินแยกจากกติกา
-    'competitionCode', 'judgingCriteria'],
+    'competitionCode', 'judgingCriteria',
+    // v4: รูปแบบข้อมูลผู้สมัคร grade = ต้องกรอกระดับชั้น/ห้อง (ค่าเริ่มต้น) | free = แข่งแบบอิสระ ไม่ต้องกรอกระดับชั้น
+    'participantInfoMode'],
   CompetitionDivisions: ['divisionId', 'competitionId', 'educationLevelId', 'allowedGradeIds', 'maxEntries',
     'maxEntriesPerClassroom', 'registrationStart', 'registrationEnd', 'competitionStart', 'competitionEnd',
     'location', 'rulesOverride', 'status'],
@@ -196,6 +198,9 @@ const MIGRATIONS = [
   { version: 3, description: 'Competitions: เพิ่ม competitionCode, judgingCriteria (Phase 3)', up: function () {
     addColumnIfMissing_('Competitions', 'competitionCode');
     addColumnIfMissing_('Competitions', 'judgingCriteria');
+  } },
+  { version: 4, description: 'Competitions: เพิ่ม participantInfoMode (แข่งแบบอิสระ ไม่ต้องกรอกระดับชั้น)', up: function () {
+    addColumnIfMissing_('Competitions', 'participantInfoMode');
   } }
   // ตัวอย่างอนาคต:
   // { version: 2, description: 'เพิ่มคอลัมน์ isSample ใน Registrations', up: function () { addColumnIfMissing_('Registrations', 'isSample'); } }

@@ -11,6 +11,7 @@
  *   B: allowMixedGrades = FALSE, allowMixedClassrooms = TRUE → ระดับชั้นเดียวกัน คละห้องได้
  *   C: ทั้งคู่ FALSE (ค่าเริ่มต้น) → ห้องเรียนเดียวกันเท่านั้น
  *   ห้ามคละ ม.ต้น/ม.ปลาย เสมอ
+ *   แข่งแบบอิสระ (Competitions.participantInfoMode = 'free'): ไม่ต้องกรอกระดับชั้น/ห้อง ไม่ตรวจเงื่อนไขชั้น/ห้อง
  *
  * ฟังก์ชัน validate/capacity เขียนแยกเพื่อให้ Phase 3 (แอดมินแก้ไข/เปลี่ยนตัว) ใช้เงื่อนไขเดียวกัน
  */
@@ -60,7 +61,7 @@ function divisionContext_(divisionId) {
   }
   var minM = isTeam ? (elig.minMembers || toNum_(comp.minMembers) || 2) : 1;
   var maxM = isTeam ? (elig.maxMembers || toNum_(comp.maxMembers) || Math.max(minM, 10)) : 1;
-  return { div: div, comp: comp, elig: elig, isTeam: isTeam, maps: maps, allowedGradeIds: allowed,
+  return { div: div, comp: comp, elig: elig, isTeam: isTeam, isFree: isFreeMode_(comp), maps: maps, allowedGradeIds: allowed,
     minMembers: minM, maxMembers: Math.max(minM, maxM) };
 }
 
@@ -93,6 +94,14 @@ function validateRegistrationInput_(dc, input) {
     var room = maps.rooms[m.classroomId];
     if (name.length < 3) errors.push(label + 'กรุณากรอกชื่อ–นามสกุล');
     else if (!/\s/.test(name)) errors.push(label + 'กรุณากรอกทั้งชื่อและนามสกุล');
+    if (dc.isFree) {
+      // แข่งแบบอิสระ: ไม่เก็บระดับชั้น/ห้อง (ไม่ต้องกรอก)
+      var fkey = studentKey_(name, '');
+      if (name && seen[fkey]) errors.push(label + 'ชื่อซ้ำกับสมาชิกคนอื่นในทีม');
+      seen[fkey] = true;
+      clean.push({ studentName: name, gradeId: '', classroomId: '', educationLevelId: dc.div.educationLevelId, memberOrder: i + 1, key: fkey });
+      return;
+    }
     if (!grade || grade.status === 'inactive') { errors.push(label + 'กรุณาเลือกระดับชั้น'); return; }
     if (grade.educationLevelId !== dc.div.educationLevelId) {
       errors.push(label + 'ระดับชั้น ' + grade.gradeName + ' ไม่อยู่ในช่วงชั้นของรายการนี้ (ไม่อนุญาตให้คละ ม.ต้น และ ม.ปลาย)');
@@ -107,7 +116,7 @@ function validateRegistrationInput_(dc, input) {
       educationLevelId: grade.educationLevelId, memberOrder: i + 1, key: key });
   });
 
-  if (clean.length > 1) {
+  if (clean.length > 1 && !dc.isFree) {
     var levels = unique_(clean.map(function (m) { return m.educationLevelId; }));
     var grades = unique_(clean.map(function (m) { return m.gradeId; }));
     var rooms = unique_(clean.map(function (m) { return m.classroomId; }));
@@ -164,14 +173,14 @@ function checkCapacity_(dc, data, excludeRegistrationId) {
 
   // จำนวนต่อห้องเรียน: ใบสมัครนับให้ทุกห้องที่มีสมาชิกอยู่ (ทีมคละห้องนับห้องละ 1)
   var perRoom = toNum_(dc.div.maxEntriesPerClassroom);
-  if (perRoom !== null && perRoom > 0) {
+  if (perRoom !== null && perRoom > 0 && !dc.isFree) {
     var roomCount = {};
     divRegs.forEach(function (r) {
       unique_(parts.filter(function (p) { return p.registrationId === r.registrationId; }).map(function (p) { return p.classroomId; }))
-        .forEach(function (cid) { roomCount[cid] = (roomCount[cid] || 0) + 1; });
+        .forEach(function (cid) { if (cid) roomCount[cid] = (roomCount[cid] || 0) + 1; });
     });
     unique_(data.members.map(function (m) { return m.classroomId; })).forEach(function (cid) {
-      if ((roomCount[cid] || 0) >= perRoom) {
+      if (cid && (roomCount[cid] || 0) >= perRoom) {
         errors.push('ห้อง ' + ((dc.maps.rooms[cid] || {}).classroomName || '') + ' ส่งครบ ' + perRoom + (dc.isTeam ? ' ทีม' : ' คน') + ' แล้ว');
       }
     });
@@ -179,14 +188,19 @@ function checkCapacity_(dc, data, excludeRegistrationId) {
 
   // นักเรียนสมัครซ้ำในรายการเดียวกัน + โควตาจำนวนรายการต่อคน
   var limit = toNum_(dc.comp.maxCompetitionsPerStudent);
-  var compsByStudent = {};
+  var compsByStudent = {}, compsByName = {};
   parts.forEach(function (p) {
     var r = regById[p.registrationId];
     var k = studentKey_(p.studentName, p.gradeId);
     (compsByStudent[k] = compsByStudent[k] || {})[r.competitionId] = true;
+    var nk = normName_(p.studentName);
+    (compsByName[nk] = compsByName[nk] || {})[r.competitionId] = true;
   });
   data.members.forEach(function (m) {
-    var comps = compsByStudent[m.key] || {};
+    // มีระดับชั้น: นับรายการที่ชั้นตรงกัน + รายการแบบอิสระที่ชื่อตรงกัน · ไม่มีระดับชั้น (อิสระ): นับทุกรายการที่ชื่อตรงกัน
+    var comps = {};
+    var src = m.gradeId ? [compsByStudent[m.key], compsByStudent[studentKey_(m.studentName, '')]] : [compsByName[normName_(m.studentName)]];
+    src.forEach(function (o) { Object.keys(o || {}).forEach(function (cid) { comps[cid] = true; }); });
     if (comps[dc.comp.competitionId]) errors.push(m.studentName + ' สมัครรายการนี้แล้ว');
     else if (limit !== null && limit > 0 && Object.keys(comps).length >= limit) {
       errors.push(m.studentName + ' สมัครครบ ' + limit + ' รายการแล้ว (จำนวนสูงสุดที่กำหนด)');
@@ -673,7 +687,7 @@ function api_getDuplicateReport(payload) {
     Object.keys(sameComp).forEach(function (cid) {
       if (sameComp[cid].length > 1) issues.push({ type: 'same_competition', label: 'สมัครรายการเดียวกันมากกว่า 1 ใบ', entries: sameComp[cid] });
     });
-    if (unique_(list.map(function (x) { return x.gradeId; })).length > 1) issues.push({ type: 'grade_mismatch', label: 'ชื่อเดียวกันแต่ระดับชั้นต่างกัน (อาจกรอกผิด)', entries: list });
+    if (unique_(list.map(function (x) { return x.gradeId; }).filter(Boolean)).length > 1) issues.push({ type: 'grade_mismatch', label: 'ชื่อเดียวกันแต่ระดับชั้นต่างกัน (อาจกรอกผิด)', entries: list });
   });
   return { issues: issues, total: issues.length };
 }

@@ -6,7 +6,10 @@
  * สถานะ Competition: draft | published | archived
  * สถานะ Division: active | inactive
  * competitionType: individual | team
+ * participantInfoMode: grade (ต้องกรอกระดับชั้น/ห้อง — ค่าว่างถือเป็น grade) | free (แข่งแบบอิสระ ไม่ต้องกรอกระดับชั้น)
  */
+
+function isFreeMode_(comp) { return !!comp && comp.participantInfoMode === 'free'; }
 
 /** สถานะการรับสมัครของ Division ณ เวลาที่ระบุ */
 function registrationState_(div, now) {
@@ -90,7 +93,7 @@ function api_getPublicCompetitions(payload) {
     return {
       competitionId: c.competitionId, competitionCode: c.competitionCode || '', nameTH: c.nameTH, nameEN: c.nameEN, category: c.category,
       judgingCriteria: c.judgingCriteria || '',
-      competitionType: c.competitionType, minMembers: toNum_(c.minMembers), maxMembers: toNum_(c.maxMembers),
+      competitionType: c.competitionType, participantInfoMode: isFreeMode_(c) ? 'free' : 'grade', minMembers: toNum_(c.minMembers), maxMembers: toNum_(c.maxMembers),
       rules: c.rules, attachmentUrl: c.attachmentUrl, coverImageUrl: c.coverImageUrl,
       coordinator: c.coordinator, contactInfo: c.contactInfo,
       maxCompetitionsPerStudent: toNum_(c.maxCompetitionsPerStudent),
@@ -133,6 +136,7 @@ function api_getAdminCompetitions(payload) {
   }), 'sortOrder');
   return comps.map(function (c) {
     var out = JSON.parse(JSON.stringify(c));
+    out.participantInfoMode = isFreeMode_(c) ? 'free' : 'grade';
     ['minMembers', 'maxMembers', 'maxCompetitionsPerStudent', 'sortOrder'].forEach(function (k) { out[k] = toNum_(c[k]); });
     out.divisions = divs.filter(function (d) { return d.competitionId === c.competitionId; })
       .map(function (d) {
@@ -156,6 +160,7 @@ function cleanCompetitionInput_(c, existingId) {
     nameEN: cleanText_(c.nameEN, 200),
     category: cleanText_(c.category, 100),
     competitionType: type,
+    participantInfoMode: c.participantInfoMode === 'free' ? 'free' : 'grade',
     minMembers: type === 'team' ? toNum_(c.minMembers, 2) : '',
     maxMembers: type === 'team' ? toNum_(c.maxMembers, 2) : '',
     rules: cleanText_(c.rules, 20000),
@@ -203,13 +208,15 @@ function cleanDivisionInput_(d, comp, errors) {
     if (g.educationLevelId !== level.educationLevelId) { errors.push(label + 'ระดับชั้น ' + g.gradeName + ' ไม่อยู่ในช่วงชั้นนี้'); return false; }
     return true;
   });
-  var mixGrades = comp.competitionType === 'team' && toBool_(d.allowMixedGrades);
-  var mixRooms = comp.competitionType === 'team' && (toBool_(d.allowMixedClassrooms) || mixGrades);
+  var free = isFreeMode_(comp);
+  if (free) gradeIds = [];
+  var mixGrades = comp.competitionType === 'team' && (free || toBool_(d.allowMixedGrades));
+  var mixRooms = comp.competitionType === 'team' && (free || toBool_(d.allowMixedClassrooms) || mixGrades);
   var out = {
     educationLevelId: level.educationLevelId,
     allowedGradeIds: JSON.stringify(gradeIds),
     maxEntries: toNum_(d.maxEntries) || '',
-    maxEntriesPerClassroom: toNum_(d.maxEntriesPerClassroom) || '',
+    maxEntriesPerClassroom: free ? '' : (toNum_(d.maxEntriesPerClassroom) || ''),
     registrationStart: normalizeDateInput_(d.registrationStart),
     registrationEnd: normalizeDateInput_(d.registrationEnd),
     competitionStart: normalizeDateInput_(d.competitionStart),
@@ -284,6 +291,7 @@ function saveEligibility_(ctx, comp, divisionId, e) {
  * ช่วงชั้นที่เลือกทั้งสองช่วง → สร้าง 2 Division ใต้ Competition เดียว
  */
 function api_createCompetition(payload, ctx) {
+  ensureCompetitionColumns_();
   var r = cleanCompetitionInput_(payload.competition || {}, null);
   var divInputs = Array.isArray(payload.divisions) ? payload.divisions : [];
   var cleaned = divInputs.map(function (d) { return cleanDivisionInput_(d, r.data, r.errors); }).filter(Boolean);
@@ -303,12 +311,16 @@ function api_createCompetition(payload, ctx) {
 
 /** payload: { competitionId, competition:{...}, divisions:[...] (ส่งทั้งหมด; Division ที่ไม่ได้ส่งจะไม่ถูกแตะ) } */
 function api_updateCompetition(payload, ctx) {
+  ensureCompetitionColumns_();
   var existing = findById_('Competitions', payload.competitionId);
   if (!existing) fail_('NOT_FOUND', 'ไม่พบรายการแข่งขัน');
   var r = cleanCompetitionInput_(payload.competition || {}, existing.competitionId);
   var hasEntries = rowsOf_('Registrations').some(function (x) { return x.competitionId === existing.competitionId && x.status !== 'cancelled'; });
   if (hasEntries && existing.competitionType && r.data.competitionType !== existing.competitionType) {
     r.errors.push('ไม่สามารถเปลี่ยนประเภทเดี่ยว/ทีม เมื่อมีผู้สมัครแล้ว');
+  }
+  if (hasEntries && isFreeMode_(existing) && r.data.participantInfoMode !== 'free') {
+    r.errors.push('รายการนี้มีผู้สมัครแบบอิสระ (ไม่มีข้อมูลระดับชั้น) แล้ว จึงเปลี่ยนเป็นแบบต้องกรอกระดับชั้นไม่ได้');
   }
   var divInputs = Array.isArray(payload.divisions) ? payload.divisions : [];
   var allDivs = rowsOf_('CompetitionDivisions').filter(function (d) { return d.competitionId === existing.competitionId; });
@@ -333,6 +345,11 @@ function api_updateCompetition(payload, ctx) {
   var comp = res.after;
   pairs.forEach(function (p) { saveDivision_(ctx, comp, p.cur, p.input); });
   return api_getAdminCompetitions({ includeArchived: true }).filter(function (c) { return c.competitionId === comp.competitionId; })[0];
+}
+
+/** เพิ่มคอลัมน์ participantInfoMode ถ้ายังไม่มี (กรณีวางโค้ดใหม่แต่ยังไม่ได้รัน migrateDatabase) — เพิ่มหัวคอลัมน์ท้ายสุดเท่านั้น */
+function ensureCompetitionColumns_() {
+  if (readTable_('Competitions').headers.indexOf('participantInfoMode') < 0) addColumnIfMissing_('Competitions', 'participantInfoMode');
 }
 
 function checkUniqueLevels_(divs, errors) {

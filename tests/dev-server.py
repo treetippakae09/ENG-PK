@@ -8,7 +8,7 @@ Dev-only preview server (ไม่ใช่ส่วนของ Production)
 ใช้บน macOS:  python3 tests/dev-server.py            (ฐานข้อมูลว่าง)
              python3 tests/dev-server.py --sample   (ใส่ข้อมูลตัวอย่าง [ตัวอย่าง] จาก tests/sample-data.js)
 """
-import http.server, json, os, subprocess, sys, tempfile, urllib.parse, threading
+import http.server, json, os, re, subprocess, sys, tempfile, urllib.parse, threading
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 GAS = os.path.join(ROOT, 'apps-script')
 STATE = os.path.join(ROOT, 'tests', '.dev-state.json')
@@ -58,7 +58,8 @@ class H(http.server.SimpleHTTPRequestHandler):
             with LOCK: return self._json(run_backend('GET', q))
         if u.path.endswith('assets/js/config.js'):
             src = open(os.path.join(ROOT, 'assets/js/config.js'), encoding='utf-8').read()
-            src = src.replace("API_URL: ''", "API_URL: location.origin + '/api'")
+            # แทนทุกค่า (รวม URL จริง) ด้วย /api ของเซิร์ฟเวอร์ทดสอบ — กันไม่ให้หน้าทดสอบยิงไปยังระบบจริง
+            src = re.sub(r"API_URL:\s*'[^']*'", "API_URL: location.origin + '/api'", src)
             b = src.encode('utf-8'); self.send_response(200)
             self.send_header('Content-Type', 'application/javascript; charset=utf-8'); self.end_headers(); return self.wfile.write(b)
         return super().do_GET()
