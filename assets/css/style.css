@@ -694,3 +694,5 @@ body.no-animation .reveal { opacity: 1; transform: none; }
 
 /* โลโก้บนพื้นสีเข้ม: วางบนวงกลมสีขาวให้อ่านง่าย */
 .brand img, .footer-brand img { background: #fff; border-radius: 50%; padding: 4px; box-shadow: 0 0 0 2px rgba(212,175,55,.7); }
+.btn-danger { background: #C41E3A; color: #fff; border: 1px solid #C41E3A; }
+.btn-danger:hover { background: #A3162F; color: #fff; }

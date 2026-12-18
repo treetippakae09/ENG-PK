@@ -134,7 +134,7 @@ window.PKPages['judge-scoring'] = function () {
     const prev = (S.bundle.scores[c.contestantId] || {}).scores || {};
     const merged = Object.assign({}, prev, { [kid]: value });
     S.bundle.scores[c.contestantId] = Object.assign({}, S.bundle.scores[c.contestantId] || {}, J.computeState(crit, merged));
-    S.saver.change(c.contestantId, merged, crit.version);
+    S.saver.change(c.contestantId, merged, crit.version, { scoreGeneration: (S.bundle.scoreGeneration || {})[c.divisionId] || 0 });
     if (S.view === 'table') updateRow(c.contestantId); else updateTotal();
     renderTabs(); renderProgress(); renderStrip(); updateSyncPill();
   }
@@ -384,7 +384,7 @@ window.PKPages['judge-scoring'] = function () {
       const prev = (S.bundle.scores[c.contestantId] || {}).scores || {};
       const merged = Object.assign({}, prev, scores);
       S.bundle.scores[c.contestantId] = Object.assign({}, S.bundle.scores[c.contestantId] || {}, J.computeState(crit, merged));
-      S.saver.change(c.contestantId, merged, crit.version);
+      S.saver.change(c.contestantId, merged, crit.version, { scoreGeneration: (S.bundle.scoreGeneration || {})[c.divisionId] || 0 });
       updateTotal(); renderStrip(); renderTabs(); renderProgress();
     };
     inputs.forEach((inp, i) => {
@@ -504,13 +504,18 @@ window.PKPages['judge-scoring'] = function () {
     S.saver = window.PKAutoSaver({
       store: S.store, debounceMs: 1000,
       baseRevisionOf: (cid) => (S.bundle.scores[cid] || {}).revision,   // คะแนนที่เห็นจาก Server ล่าสุด — กันแจ้ง "คะแนนไม่ตรงกัน" ผิด ๆ
-      send: (cid, entry, requestId) => J.api('autoSaveScore', { contestantId: cid, criteriaVersion: entry.criteriaVersion, scores: entry.scores, clientRevision: entry.clientRevision, requestId }),
+      send: (cid, entry, requestId) => J.api('autoSaveScore', { contestantId: cid, criteriaVersion: entry.criteriaVersion, scoreGeneration: entry.scoreGeneration || 0, scores: entry.scores, clientRevision: entry.clientRevision, requestId }),
       onStatus: (cid, status, info) => {
         if ((status === 'saved' || status === 'stale') && info.submission) {
           const keepLocal = S.saver && S.saver.isPending(cid);
           if (!keepLocal) S.bundle.scores[cid] = info.submission;
           if (status === 'stale' && cid === S.cid) renderPanel();
           renderStrip(); renderTabs(); renderProgress();
+        }
+        if (status === 'stale' && info.reset && !S.resetNotified) {
+          S.resetNotified = true;   // ผู้ดูแลล้างคะแนนแล้ว → ทิ้งร่างเก่าในเครื่องและโหลดใหม่
+          S.store.clearAll();
+          Swal.fire({ icon: 'info', title: 'ผู้ดูแลระบบล้างคะแนนแล้ว', text: 'เริ่มให้คะแนนใหม่ได้เลย ระบบจะโหลดหน้าใหม่', confirmButtonColor: '#790D20' }).then(() => location.reload());
         }
         if (status === 'locked') { S.locked = true; renderShell(); }
         if (status === 'error' && info.error && info.error.code === 'CRITERIA_CHANGED') {
@@ -521,7 +526,7 @@ window.PKPages['judge-scoring'] = function () {
     });
     const merge = J.mergeLocal(bundle, S.store);
     const fromConflicts = await J.resolveConflicts(bundle, S.store, merge.conflicts);
-    if (merge.dropped) PK.toast('info', 'ล้างคะแนนร่างเก่าที่ใช้เกณฑ์เวอร์ชันเดิมแล้ว');
+    if (merge.dropped) PK.toast('info', 'ล้างคะแนนร่างเก่าในเครื่องแล้ว (เกณฑ์เปลี่ยนหรือผู้ดูแลล้างคะแนน)');
     let pos = {};
     try { pos = JSON.parse(sessionStorage.getItem('pk_judge_pos') || '{}'); } catch (e) { /* ignore */ }
     const want = new URLSearchParams(location.search).get('c');

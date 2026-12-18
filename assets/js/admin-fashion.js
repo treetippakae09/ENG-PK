@@ -388,8 +388,34 @@
             <td>${aw ? (aw.awardRank <= 3 ? ['', 'ชนะเลิศ', 'รองชนะเลิศอันดับ 1', 'รองชนะเลิศอันดับ 2'][aw.awardRank] : 'ชมเชย') : ''}</td></tr>`; }).join('') || '<tr><td colspan="9" class="muted">ยังไม่มีข้อมูล</td></tr>'}</tbody></table></div>
           ${official && dv.ready ? finalizeBox(dv, di) : ''}</section>`;
       }).join('')}
-      ${official ? '' : '<p><a class="btn btn-primary" href="#finalize"><i data-lucide="badge-check"></i> ไปที่การจัดอันดับอย่างเป็นทางการ</a></p>'}`;
+      ${official ? '' : '<p><a class="btn btn-primary" href="#finalize"><i data-lucide="badge-check"></i> ไปที่การจัดอันดับอย่างเป็นทางการ</a></p>'}
+      ${official ? `<section class="panel reset-zone"><div class="panel-head"><h2><i data-lucide="eraser"></i> ล้างคะแนนและเริ่มใหม่</h2></div><div class="panel-body">
+        <p style="margin-top:0">ใช้หลังซ้อม หรือเมื่อต้องการให้กรรมการให้คะแนนใหม่ทั้งหมด — คะแนนของกรรมการทุกคนในช่วงชั้นที่เลือกจะกลับเป็นช่องว่าง สถานะ "ส่งแล้ว" ถูกรีเซ็ต และผลรางวัลที่ประกาศแล้วจะถูกดึงออกจากเวทีและหน้าประกาศผล</p>
+        <p class="form-hint">ข้อมูลเดิมไม่ถูกลบจริง — เก็บไว้ใน Google Sheets เป็นประวัติ (สถานะ void) · ผู้เข้าประกวด เกณฑ์ และรายชื่อกรรมการยังอยู่ครบ</p>
+        <div class="toolbar" style="gap:10px;flex-wrap:wrap"><select class="form-control" id="rs-div" style="max-width:280px"><option value="">ทุกช่วงชั้น</option>${d.divisions.map((dv) => `<option value="${esc(dv.divisionId)}">${esc(dv.educationLevelNameTH)}</option>`).join('')}</select>
+          <button class="btn btn-danger" id="rs-go"><i data-lucide="eraser"></i> ล้างคะแนน…</button></div></div></section>` : ''}`;
     icons();
+    if (official) document.getElementById('rs-go').onclick = async () => {
+      const sel = document.getElementById('rs-div');
+      const label = sel.options[sel.selectedIndex].text;
+      const r = await Swal.fire({ icon: 'warning', title: `ล้างคะแนน: ${label}?`, confirmButtonColor: '#C41E3A', showCancelButton: true, confirmButtonText: 'ล้างคะแนนและเริ่มใหม่', cancelButtonText: 'ยกเลิก', focusCancel: true,
+        html: `คะแนนของ<b>กรรมการทุกคน</b>ใน${esc(label)}จะกลับเป็นช่องว่าง และผลรางวัลที่ประกาศแล้วจะถูกดึงออก<br><small>ข้อมูลเดิมเก็บเป็นประวัติ ไม่ถูกลบจริง</small>
+          <input id="rs-reason" class="swal2-input" placeholder="เหตุผล เช่น ซ้อมเสร็จแล้ว เริ่มประกวดจริง">
+          <input id="rs-confirm" class="swal2-input" placeholder='พิมพ์คำว่า "ล้างคะแนน" เพื่อยืนยัน'>`,
+        preConfirm: () => {
+          const reason = document.getElementById('rs-reason').value.trim(), confirmText = document.getElementById('rs-confirm').value.trim();
+          if (!reason) { Swal.showValidationMessage('กรุณาระบุเหตุผล'); return false; }
+          if (confirmText !== 'ล้างคะแนน') { Swal.showValidationMessage('กรุณาพิมพ์คำว่า "ล้างคะแนน" ให้ถูกต้อง'); return false; }
+          return { reason, confirmText };
+        } });
+      if (!r.value) return;
+      try {
+        const res = await PKApi.post('resetFashionScores', Object.assign({ divisionId: sel.value }, r.value));
+        await Swal.fire({ icon: 'success', title: 'ล้างคะแนนแล้ว', confirmButtonColor: '#790D20',
+          html: `ล้างคะแนน ${res.clearedScores} รายการ · รีเซ็ตการส่งคะแนนของกรรมการ ${res.resetJudges} คน · ดึงผลรางวัลออก ${res.clearedResults} รายการ<br>กรรมการเปิดหน้าให้คะแนนใหม่ ระบบจะเริ่มจากช่องว่างให้เอง` });
+        viewRanking(true);
+      } catch (err) { showApiError(err); }
+    };
     if (!official) return;
     d.divisions.forEach((dv, di) => {
       const box = document.getElementById('fz-' + di);

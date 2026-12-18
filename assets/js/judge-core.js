@@ -91,6 +91,8 @@ window.PKJudge = (function () {
       const crit = c && bundle.criteria[c.divisionId];
       const server = bundle.scores[cid];
       if (!c || !crit || local.criteriaVersion !== crit.version) { store.remove(cid); out.dropped++; return; }
+      // ร่างจากรอบก่อนที่ผู้ดูแลล้างคะแนน → ทิ้ง ไม่ส่งกลับเข้าระบบ
+      if ((local.scoreGeneration || 0) !== ((bundle.scoreGeneration || {})[c.divisionId] || 0)) { store.remove(cid); out.dropped++; return; }
       if (local.synced) { if ((server && server.revision) >= local.clientRevision) store.remove(cid); return; }
       const srvRev = server ? server.revision : 0;
       if (srvRev >= local.clientRevision) { store.remove(cid); return; }            // Server มีข้อมูลนี้แล้ว

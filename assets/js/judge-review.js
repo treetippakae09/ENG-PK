@@ -128,7 +128,7 @@ window.PKPages['judge-review'] = function () {
     S.store = window.PKDraftStore(S.bundle.judge.judgeId, S.bundle.competition.competitionId);
     S.saver = window.PKAutoSaver({
       store: S.store, baseRevisionOf: (cid) => (S.bundle.scores[cid] || {}).revision,
-      send: (cid, entry, requestId) => J.api('autoSaveScore', { contestantId: cid, criteriaVersion: entry.criteriaVersion, scores: entry.scores, clientRevision: entry.clientRevision, requestId }),
+      send: (cid, entry, requestId) => J.api('autoSaveScore', { contestantId: cid, criteriaVersion: entry.criteriaVersion, scoreGeneration: entry.scoreGeneration || 0, scores: entry.scores, clientRevision: entry.clientRevision, requestId }),
       onStatus: (cid, status, info) => { if (info && info.submission && status === 'saved') S.bundle.scores[cid] = info.submission; if (['saved', 'stale', 'offline', 'error'].includes(status)) render(); }
     });
     const merge = J.mergeLocal(S.bundle, S.store);

@@ -18,9 +18,9 @@ window.PKAutoSaver = function (opts) {
   let last = 0;
   const nextRevision = () => { const r = Math.max(Date.now() * 1000 + (seq++ % 1000), last + 1); last = r; return r; };
 
-  function change(cid, scores, criteriaVersion) {
+  function change(cid, scores, criteriaVersion, extra) {
     const prev = store.get(cid) || {};
-    const entry = store.put(cid, { scores, criteriaVersion, clientRevision: nextRevision(), baseRevision: prev.baseRevision || (opts.baseRevisionOf ? Number(opts.baseRevisionOf(cid)) || 0 : 0), synced: false });
+    const entry = store.put(cid, { ...(extra || {}), scores, criteriaVersion, clientRevision: nextRevision(), baseRevision: prev.baseRevision || (opts.baseRevisionOf ? Number(opts.baseRevisionOf(cid)) || 0 : 0), synced: false });
     onStatus(cid, navigator.onLine === false ? 'offline' : 'pending', { entry });
     schedule(cid, DEBOUNCE);
   }
@@ -50,7 +50,7 @@ window.PKAutoSaver = function (opts) {
       } else if (res.stale) {
         // Server มีคะแนนที่ใหม่กว่า (เช่นจากอุปกรณ์อื่น) → ใช้ของ Server และแจ้งกรรมการ
         store.remove(cid);
-        onStatus(cid, 'stale', { submission: res.submission });
+        onStatus(cid, 'stale', { submission: res.submission, reset: !!res.reset });
       }
     } catch (err) {
       const fatal = ['SCORES_LOCKED', 'JUDGING_CLOSED', 'CRITERIA_CHANGED', 'NOT_ASSIGNED', 'INVALID_SCORE', 'JUDGE_UNAUTHORIZED', 'JUDGE_TOKEN_INVALID', 'JUDGE_TOKEN_EXPIRED', 'JUDGE_SECURE_REQUIRED', 'MODULE_DISABLED'];

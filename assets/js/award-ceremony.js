@@ -66,6 +66,54 @@ window.PKPages['award-ceremony'] = function () {
     icons();
   }
 
+  /* ============ การประกวดชุดที่ยังไม่ขึ้นเวที: กดประกาศจากคะแนนตอนนี้ ============ */
+  function fashionPendingHtml(d) {
+    const list = d.fashionPending || [];
+    if (!list.length) return '';
+    const admin = !!(PKApi.Session && PKApi.Session.token);
+    return `<section class="panel fz-pending"><div class="panel-head"><h2><i data-lucide="sparkles"></i> การประกวดชุด — รอประกาศรางวัล</h2></div><div class="panel-body">
+      ${list.map((p) => `<div class="fzp-row">
+        <div class="fzp-info"><b>${esc(p.competitionNameTH)}</b> — ${esc(p.educationLevelNameTH)}
+          <div class="fzp-meta">ให้คะแนนแล้ว ${esc(p.scoredContestants)}/${esc(p.contestantCount)} คน · กรรมการส่งคะแนนครบ ${esc(p.judgesSubmitted)}/${esc(p.judgesTotal)} คน${p.needsReview ? ' · ผลเดิมต้องคำนวณใหม่' : ''}</div></div>
+        <button class="btn btn-gold" data-announce="${esc(p.divisionId)}" ${p.canAnnounce ? '' : 'disabled'}><i data-lucide="megaphone"></i> ${p.canAnnounce ? 'ประกาศรางวัลตอนนี้' : 'ยังไม่มีคะแนน'}</button></div>`).join('')}
+      <p class="form-hint">ใช้คะแนนเฉลี่ยของกรรมการที่ให้คะแนนครบทุกเกณฑ์แล้ว ณ ตอนกด · คะแนนเท่ากันได้รางวัลร่วม · ประกาศเฉพาะระดับชั้น${admin ? '' : ' · <b>ต้องเข้าสู่ระบบแอดมิน</b> (ระบบจะถามเมื่อกดปุ่ม)'}</p></div></section>`;
+  }
+
+  async function adminLoginPrompt() {
+    const r = await Swal.fire({ title: 'เข้าสู่ระบบแอดมิน', text: 'การประกาศรางวัลต้องใช้สิทธิ์ผู้ดูแลระบบ', confirmButtonColor: '#790D20', showCancelButton: true, confirmButtonText: 'เข้าสู่ระบบ', cancelButtonText: 'ยกเลิก',
+      html: '<input id="lg-u" class="swal2-input" placeholder="ชื่อผู้ใช้" autocomplete="username"><input id="lg-p" type="password" class="swal2-input" placeholder="รหัสผ่าน" autocomplete="current-password">',
+      preConfirm: async () => {
+        try {
+          const data = await PKApi.post('adminLogin', { username: document.getElementById('lg-u').value.trim(), password: document.getElementById('lg-p').value }, { auth: false });
+          PKApi.Session.set(data.token, { admin: data.admin, expiresAt: data.expiresAt, mustChangePassword: data.mustChangePassword });
+          return true;
+        } catch (err) { Swal.showValidationMessage(err.message); return false; }
+      } });
+    return !!r.value;
+  }
+
+  function bindFashionPending() {
+    root.querySelectorAll('[data-announce]').forEach((b) => b.onclick = async () => {
+      const p = (S.data.fashionPending || []).find((x) => x.divisionId === b.dataset.announce);
+      if (!p) return;
+      if (!(PKApi.Session && PKApi.Session.token) && !(await adminLoginPrompt())) return;
+      const ok = await Swal.fire({ icon: 'question', title: `ประกาศรางวัล ${p.educationLevelNameTH}?`, confirmButtonColor: '#790D20', showCancelButton: true, confirmButtonText: 'ประกาศรางวัลตอนนี้', cancelButtonText: 'ยกเลิก',
+        html: `ใช้คะแนนจากกรรมการที่ให้คะแนนแล้ว (ให้คะแนนแล้ว ${esc(p.scoredContestants)}/${esc(p.contestantCount)} คน · กรรมการส่งครบ ${esc(p.judgesSubmitted)}/${esc(p.judgesTotal)} คน)<br><small>คะแนนที่กรอกหลังจากนี้จะไม่ถูกนำมาคิด</small>` });
+      if (!ok.isConfirmed) return;
+      b.disabled = true;
+      try {
+        await PKApi.post('announceFashionNow', { divisionId: p.divisionId });
+        if (!S.selected.includes(p.divisionId)) S.selected.push(p.divisionId);
+        PK.toast('success', 'ผลพร้อมขึ้นเวทีแล้ว');
+        await load();
+      } catch (err) {
+        b.disabled = false;
+        if (/UNAUTHORIZED|SESSION|TOKEN/.test(err.code || '')) { PKApi.Session.clear(); Swal.fire({ icon: 'warning', title: 'กรุณาเข้าสู่ระบบแอดมินใหม่', text: err.message, confirmButtonColor: '#790D20' }); }
+        else Swal.fire({ icon: 'error', title: 'ประกาศไม่สำเร็จ', text: err.message, confirmButtonColor: '#790D20' });
+      }
+    });
+  }
+
   /* ====================== setup screen ====================== */
   function renderSetup() {
     exitStage();
@@ -86,6 +134,7 @@ window.PKPages['award-ceremony'] = function () {
         <button class="btn btn-ghost-light btn-sm" id="reload" style="margin-left:auto"><i data-lucide="refresh-cw"></i> โหลดผลใหม่</button></div>
 
       <p class="watch-line" aria-live="polite"><span class="dot"></span> ตรวจหาผลใหม่อัตโนมัติทุก 15 วินาที — เมื่อกรรมการส่งคะแนนครบ ผลจะขึ้นในรายการนี้เอง</p>
+      ${fashionPendingHtml(d)}
       ${!d.divisions.length ? `<div style="margin-top:20px">${PK.stateBox('empty', 'ยังไม่มีผลที่พร้อมประกาศ', 'รอกรรมการส่งคะแนนครบ ระบบจะเพิ่มผลให้อัตโนมัติ (หรือผู้ดูแลกด "เปิดให้เวทีประกาศรางวัล" ในเมนูจัดการผลการแข่งขัน)')}</div>` : `
       <section class="panel" style="margin-top:18px"><div class="panel-head"><h2>1. เลือกรายการและช่วงชั้นที่จะประกาศ</h2>
         <div class="toolbar"><button class="btn btn-sm btn-outline" id="selall">เลือกทั้งหมด</button><button class="btn btn-sm btn-outline" id="selnone">ล้าง</button></div></div>
@@ -117,6 +166,7 @@ window.PKPages['award-ceremony'] = function () {
     icons();
     const q = (s) => root.querySelector(s);
     q('#reload').onclick = () => { S.order = null; load(); };
+    bindFashionPending();
     if (!d.divisions.length) return;
     root.querySelectorAll('[data-div]').forEach((cb) => cb.onchange = () => {
       S.selected = [...root.querySelectorAll('[data-div]:checked')].map((x) => x.dataset.div);
@@ -453,7 +503,8 @@ window.PKPages['award-ceremony'] = function () {
 
   document.body.classList.add('ceremony');
   /* ตรวจหาผลใหม่เป็นระยะ (เฉพาะหน้าเลือกรายการ — ไม่รบกวนตอนกำลังประกาศบนเวที) */
-  const sig = (data) => (data ? data.divisions.map((x) => x.divisionId + ':' + x.resultStatus + ':' + x.awards.reduce((n, a) => n + a.winners.length, 0)).join('|') : '');
+  const sig = (data) => (data ? data.divisions.map((x) => x.divisionId + ':' + x.resultStatus + ':' + x.awards.reduce((n, a) => n + a.winners.length, 0)).join('|')
+    + '#' + (data.fashionPending || []).map((p) => p.divisionId + ':' + p.scoredContestants + ':' + p.judgesSubmitted + ':' + p.canAnnounce).join('|') : '');
   async function poll() {
     if (!document.body.classList.contains('setup-mode') || !S.data || S.fromCache || document.hidden) return;
     let data;
