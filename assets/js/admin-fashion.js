@@ -73,14 +73,21 @@
     let d;
     try { d = await PKApi.post('getAdminFashionContestants'); } catch (err) { return errorState(err, viewContestants); }
     if (!d.configured) return notConfigured();
-    A.view().innerHTML = `<section class="panel"><div class="panel-head"><h2>ผู้เข้าประกวด — ${esc(d.competition.nameTH)} (${d.contestants.filter((c) => c.status === 'active').length})</h2>
+    const rooms = d.contestants.filter((c) => c.status === 'active');
+    A.view().innerHTML = `<section class="panel"><div class="panel-head"><h2><i data-lucide="school"></i> ผู้เข้าประกวดแบบห้องเรียน</h2>
+        <span class="status-chip ${d.classroomMode ? 'published' : 'draft'}">${d.classroomMode ? 'ใช้งานอยู่ — ประกวดเป็นห้อง ไม่ใช้ชื่อนักเรียน' : 'ยังไม่ใช้'}</span></div>
+      <div class="panel-body"><p style="margin-top:0">กรรมการให้คะแนนเป็น<b>ห้องเรียน</b> (เช่น ม.1/1) — หมายเลขและลำดับขึ้นเวทีเรียงตามรายการนี้</p>
+        <textarea class="form-control" id="frooms" rows="2">${esc(d.classroomList)}</textarea>
+        <p class="form-hint">คั่นแต่ละห้องด้วยจุลภาค เช่น ม.1/1, ม.1/2 · ห้องที่ยังไม่มีในโครงสร้างจะถูกสร้างให้ · ผู้เข้าประกวดเดิมที่เป็นรายชื่อนักเรียนจะถูกตั้งเป็น "ถอนตัว" (ไม่ลบ)</p>
+        <button class="btn btn-primary" id="froomgo"><i data-lucide="check"></i> ${d.classroomMode && rooms.length ? 'บันทึกรายชื่อห้อง' : 'ใช้ห้องเรียนเป็นผู้เข้าประกวด'}</button></div></section>
+      <section class="panel"><div class="panel-head"><h2>ผู้เข้าประกวด — ${esc(d.competition.nameTH)} (${rooms.length})</h2>
       <div class="toolbar">${d.pendingSync ? `<span class="status-chip pending">มีใบสมัครใหม่/เปลี่ยนแปลง ${d.pendingSync}</span>` : ''}
-        <button class="btn btn-sm btn-primary" id="fsync"><i data-lucide="refresh-cw"></i> ดึงจากใบสมัครที่ยืนยันแล้ว</button></div></div>
+        ${d.classroomMode ? '' : '<button class="btn btn-sm btn-primary" id="fsync"><i data-lucide="refresh-cw"></i> ดึงจากใบสมัครที่ยืนยันแล้ว</button>'}</div></div>
       <div class="table-wrap"><table class="table"><thead><tr><th>หมายเลข</th><th>ลำดับเวที</th><th>ผู้เข้าประกวด</th><th>ช่วงชั้น / ห้อง</th><th>ประเทศ / วัฒนธรรม / ชุด</th><th>ภาพ</th><th>สถานะ</th><th></th></tr></thead><tbody>
       ${d.contestants.map((c, i) => `<tr ${c.status === 'withdrawn' ? 'style="opacity:.5"' : ''}>
         <td><b style="font-size:1.1rem">#${esc(c.contestantNumber)}</b></td>
         <td style="white-space:nowrap">${esc(c.runwayOrder || '-')} <button class="btn btn-sm btn-outline" data-up="${i}" aria-label="เลื่อนขึ้น" ${i === 0 ? 'disabled' : ''}><i data-lucide="arrow-up"></i></button></td>
-        <td><strong>${esc(c.studentName)}</strong><div class="member-line"><code>${esc(c.registrationCode)}</code></div></td>
+        <td><strong>${esc(c.studentName)}</strong>${c.isClassroom ? '<div class="member-line">ห้องเรียน</div>' : `<div class="member-line"><code>${esc(c.registrationCode)}</code></div>`}</td>
         <td>${esc(c.educationLevelNameTH)}<div class="member-line">${esc(c.classroomName)}</div></td>
         <td>${esc([c.country, c.cultureName].filter(Boolean).join(' / ') || '—')}<div class="member-line">${esc(c.costumeName || '')}</div></td>
         <td>${c.photoUrl ? `<img src="${esc(c.photoUrl)}" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover">` : '<span class="muted">—</span>'}</td>
@@ -89,7 +96,21 @@
       </tbody></table></div></section>`;
     icons();
     const v = A.view();
-    v.querySelector('#fsync').onclick = (e) => withBusy(e.currentTarget, async () => {
+    v.querySelector('#froomgo').onclick = async (e) => {
+      const btn = e.currentTarget;
+      const list = v.querySelector('#frooms').value;
+      const ok = await Swal.fire({ icon: 'question', title: 'ใช้ห้องเรียนเป็นผู้เข้าประกวด?', confirmButtonColor: '#790D20', showCancelButton: true, confirmButtonText: 'ยืนยัน', cancelButtonText: 'ยกเลิก',
+        html: `ห้อง: <b>${esc(list)}</b><br><small>ผู้เข้าประกวดที่เป็นรายชื่อนักเรียนจะถูกตั้งเป็น "ถอนตัว" (ไม่ลบ) · ถ้ากรรมการเคยให้คะแนนไปแล้ว ระบบจะ<b>ล้างคะแนนเริ่มใหม่</b>ให้อัตโนมัติ (เก็บเป็นประวัติ ไม่ลบ)</small>` });
+      if (!ok.isConfirmed) return;
+      withBusy(btn, async () => {
+        try {
+          const r = await PKApi.post('setupFashionClassrooms', { rooms: list });
+          toast('success', `ห้องเรียน ${r.rooms} ห้อง · เพิ่ม ${r.added} · ถอนตัว ${r.withdrawn}${r.createdRooms.length ? ' · สร้างห้องใหม่ ' + r.createdRooms.join(', ') : ''}${r.scoresCleared ? ' · ล้างคะแนนเดิมแล้ว' : ''}`);
+          viewContestants();
+        } catch (err) { showApiError(err); }
+      });
+    };
+    if (v.querySelector('#fsync')) v.querySelector('#fsync').onclick = (e) => withBusy(e.currentTarget, async () => {
       try { const r = await PKApi.post('syncFashionContestants'); toast('success', `เพิ่ม ${r.added} · อัปเดต ${r.updated} · ถอนตัว ${r.withdrawn}`); viewContestants(); } catch (err) { showApiError(err); }
     });
     v.querySelectorAll('[data-up]').forEach((b) => b.onclick = async () => {
@@ -392,33 +413,8 @@
           ${official && dv.ready ? finalizeBox(dv, di) : ''}</section>`;
       }).join('')}
       ${official ? '' : '<p><a class="btn btn-primary" href="#finalize"><i data-lucide="badge-check"></i> ไปที่การจัดอันดับอย่างเป็นทางการ</a></p>'}
-      ${official ? `<section class="panel reset-zone"><div class="panel-head"><h2><i data-lucide="eraser"></i> ล้างคะแนนและเริ่มใหม่</h2></div><div class="panel-body">
-        <p style="margin-top:0">ใช้หลังซ้อม หรือเมื่อต้องการให้กรรมการให้คะแนนใหม่ทั้งหมด — คะแนนของกรรมการทุกคนในช่วงชั้นที่เลือกจะกลับเป็นช่องว่าง สถานะ "ส่งแล้ว" ถูกรีเซ็ต และผลรางวัลที่ประกาศแล้วจะถูกดึงออกจากเวทีและหน้าประกาศผล</p>
-        <p class="form-hint">ข้อมูลเดิมไม่ถูกลบจริง — เก็บไว้ใน Google Sheets เป็นประวัติ (สถานะ void) · ผู้เข้าประกวด เกณฑ์ และรายชื่อกรรมการยังอยู่ครบ</p>
-        <div class="toolbar" style="gap:10px;flex-wrap:wrap"><select class="form-control" id="rs-div" style="max-width:280px"><option value="">ทุกช่วงชั้น</option>${d.divisions.filter((dv) => !dv.combined).map((dv) => `<option value="${esc(dv.divisionId)}">${esc(dv.educationLevelNameTH)}</option>`).join('')}</select>
-          <button class="btn btn-danger" id="rs-go"><i data-lucide="eraser"></i> ล้างคะแนน…</button></div></div></section>` : ''}`;
+`;
     icons();
-    if (official) document.getElementById('rs-go').onclick = async () => {
-      const sel = document.getElementById('rs-div');
-      const label = sel.options[sel.selectedIndex].text;
-      const r = await Swal.fire({ icon: 'warning', title: `ล้างคะแนน: ${label}?`, confirmButtonColor: '#C41E3A', showCancelButton: true, confirmButtonText: 'ล้างคะแนนและเริ่มใหม่', cancelButtonText: 'ยกเลิก', focusCancel: true,
-        html: `คะแนนของ<b>กรรมการทุกคน</b>ใน${esc(label)}จะกลับเป็นช่องว่าง และผลรางวัลที่ประกาศแล้วจะถูกดึงออก<br><small>ข้อมูลเดิมเก็บเป็นประวัติ ไม่ถูกลบจริง</small>
-          <input id="rs-reason" class="swal2-input" placeholder="เหตุผล เช่น ซ้อมเสร็จแล้ว เริ่มประกวดจริง">
-          <input id="rs-confirm" class="swal2-input" placeholder='พิมพ์คำว่า "ล้างคะแนน" เพื่อยืนยัน'>`,
-        preConfirm: () => {
-          const reason = document.getElementById('rs-reason').value.trim(), confirmText = document.getElementById('rs-confirm').value.trim();
-          if (!reason) { Swal.showValidationMessage('กรุณาระบุเหตุผล'); return false; }
-          if (confirmText !== 'ล้างคะแนน') { Swal.showValidationMessage('กรุณาพิมพ์คำว่า "ล้างคะแนน" ให้ถูกต้อง'); return false; }
-          return { reason, confirmText };
-        } });
-      if (!r.value) return;
-      try {
-        const res = await PKApi.post('resetFashionScores', Object.assign({ divisionId: sel.value }, r.value));
-        await Swal.fire({ icon: 'success', title: 'ล้างคะแนนแล้ว', confirmButtonColor: '#790D20',
-          html: `ล้างคะแนน ${res.clearedScores} รายการ · รีเซ็ตการส่งคะแนนของกรรมการ ${res.resetJudges} คน · ดึงผลรางวัลออก ${res.clearedResults} รายการ<br>กรรมการเปิดหน้าให้คะแนนใหม่ ระบบจะเริ่มจากช่องว่างให้เอง` });
-        viewRanking(true);
-      } catch (err) { showApiError(err); }
-    };
     if (!official) return;
     d.divisions.forEach((dv, di) => {
       const box = document.getElementById('fz-' + di);
@@ -471,7 +467,65 @@
         <button type="button" class="btn btn-gold" data-finalize><i data-lucide="${dv.usingAvailable ? 'megaphone' : 'badge-check'}"></i> ${dv.usingAvailable ? 'ประกาศรางวัลตอนนี้ (ใช้คะแนนที่มีอยู่)' : 'ยืนยันผลและประกาศรางวัล'}</button></div></div>`;
   }
 
+  /* ======================= คะแนนภาพรวม ======================= */
+  const num = (v) => (v === null || v === undefined || v === '' ? '—' : (Math.round(v * 100) / 100).toLocaleString('th-TH', { maximumFractionDigits: 2 }));
+  async function viewScores() {
+    loading();
+    let d;
+    try { d = await PKApi.post('getFashionScoreOverview'); } catch (err) { if (err.code === 'FASHION_NOT_CONFIGURED') return notConfigured(); return errorState(err, viewScores); }
+    const submitted = d.judges.filter((j) => j.submitted).length;
+    A.view().innerHTML = `<div class="alert alert-info"><i data-lucide="list-ordered"></i><div><b>คะแนนภาพรวม — ${esc(d.competitionName)}</b><br>
+        อันดับจากคะแนนเฉลี่ยของกรรมการที่ให้คะแนนครบทุกเกณฑ์แล้ว ณ ตอนนี้ (นับทั้งที่ส่งแล้วและยังไม่ส่ง) · กรรมการส่งคะแนนแล้ว ${submitted}/${d.judges.length} คน · อัปเดต ${esc(fmtDT(d.loadedAt))}</div>
+        <button class="btn btn-sm btn-outline" id="screload" style="margin-left:auto"><i data-lucide="refresh-cw"></i> รีเฟรช</button></div>
+      ${d.divisions.map((dv) => `<section class="panel"><div class="panel-head"><h2>${esc(dv.label)}</h2>
+          ${dv.resultStatus && !['none', 'draft'].includes(dv.resultStatus) ? `<span class="status-chip ${esc(dv.resultStatus)}">ผล: ${esc(dv.resultStatusLabel)}</span>` : '<span class="status-chip draft">ยังไม่ประกาศ</span>'}
+          <span class="member-line">คะแนนเต็ม ${esc(dv.maxTotal)} ต่อกรรมการ</span></div>
+        <div class="table-wrap"><table class="table score-overview"><thead><tr><th>อันดับ</th><th>#</th><th>${d.classroomMode ? 'ห้อง' : 'ผู้เข้าประกวด'}</th>
+          ${dv.criteria.map((k) => `<th class="num">${esc(k.name)}<div class="member-line">เต็ม ${esc(k.maxScore)}</div></th>`).join('')}
+          ${d.judges.map((j) => `<th class="num">${esc(j.judgeName)}<div class="member-line">${j.submitted ? 'ส่งแล้ว' : 'ยังไม่ส่ง'}</div></th>`).join('')}
+          <th class="num">คะแนนเฉลี่ย</th><th>กรรมการ</th><th>รางวัล</th></tr></thead><tbody>
+          ${dv.rows.map((r) => `<tr class="${r.rank && r.rank <= 3 ? 'top-rank' : ''}"><td><b>${r.rank ? esc(r.rank) : '—'}</b>${r.tie ? ' <span class="status-chip needs_review">เท่ากัน</span>' : ''}</td>
+            <td>${esc(r.contestantNumber)}</td><td><b>${esc(r.name)}</b>${d.classroomMode ? '' : `<div class="member-line">${esc(r.classroomName)}</div>`}</td>
+            ${dv.criteria.map((k) => `<td class="num">${num(r.criteria[k.name])}</td>`).join('')}
+            ${d.judges.map((j) => `<td class="num">${num(r.judgeScores[j.judgeId])}</td>`).join('')}
+            <td class="num"><b style="font-size:1.05rem">${num(r.averageScore)}</b>${r.percentScore !== null ? `<div class="member-line">${num(r.percentScore)}%</div>` : ''}</td>
+            <td>${esc(r.completedJudgeCount)}/${esc(r.requiredJudgeCount)}</td><td>${esc(r.awardNameTH || '')}</td></tr>`).join('') || `<tr><td colspan="${6 + dv.criteria.length + d.judges.length}" class="muted text-center" style="padding:24px">ยังไม่มีผู้เข้าประกวด</td></tr>`}
+        </tbody></table></div>
+        <p class="form-hint" style="padding:0 16px 12px">ช่องคะแนนกรรมการ "—" = ยังให้คะแนนห้องนั้นไม่ครบทุกเกณฑ์ (ไม่นำมาคิด) · คะแนนรายเกณฑ์เป็นค่าเฉลี่ยของกรรมการที่ให้ครบ</p></section>`).join('')}`;
+    icons();
+    document.getElementById('screload').onclick = viewScores;
+  }
+
+  /* ======================= ล้างคะแนนเริ่มใหม่ทั้งหมด ======================= */
+  function viewReset() {
+    A.view().innerHTML = `<section class="panel reset-zone" style="max-width:760px"><div class="panel-head"><h2><i data-lucide="eraser"></i> ล้างคะแนนเริ่มใหม่ทั้งหมด</h2></div><div class="panel-body">
+      <p style="margin-top:0">ใช้หลังซ้อม หรือเมื่อต้องการให้กรรมการให้คะแนนใหม่ทั้งหมด</p>
+      <ul><li>คะแนนของ<b>กรรมการทุกคน ทุกห้อง/ทุกระดับชั้น</b>กลับเป็นช่องว่าง</li><li>สถานะ "ส่งคะแนนแล้ว" ของกรรมการถูกรีเซ็ต — ส่งใหม่ได้</li>
+        <li>ผลรางวัลที่ประกาศแล้วถูกดึงออกจากเวทีและหน้าประกาศผล</li><li>คะแนนเก่าที่ค้างในโทรศัพท์กรรมการจะไม่ถูกส่งกลับเข้ามา</li></ul>
+      <p class="form-hint">ข้อมูลเดิมไม่ถูกลบจริง — เก็บไว้ใน Google Sheets เป็นประวัติ (สถานะ void) · ห้อง/ผู้เข้าประกวด เกณฑ์ และรายชื่อกรรมการยังอยู่ครบ</p>
+      <div class="form-group"><label>เหตุผล</label><input class="form-control" id="rs-reason" placeholder="เช่น ซ้อมเสร็จแล้ว เริ่มประกวดจริง"></div>
+      <div class="form-group"><label>พิมพ์คำว่า <b>ล้างคะแนน</b> เพื่อยืนยัน</label><input class="form-control" id="rs-confirm" autocomplete="off"></div>
+      <button class="btn btn-danger" id="rs-go"><i data-lucide="eraser"></i> ล้างคะแนนเริ่มใหม่ทั้งหมด</button></div></section>`;
+    icons();
+    document.getElementById('rs-go').onclick = async (e) => {
+      const reason = document.getElementById('rs-reason').value.trim(), confirmText = document.getElementById('rs-confirm').value.trim();
+      if (!reason) return Swal.fire({ icon: 'warning', title: 'กรุณาระบุเหตุผล', confirmButtonColor: '#790D20' });
+      if (confirmText !== 'ล้างคะแนน') return Swal.fire({ icon: 'warning', title: 'กรุณาพิมพ์คำว่า "ล้างคะแนน" ให้ถูกต้อง', confirmButtonColor: '#790D20' });
+      const ok = await Swal.fire({ icon: 'warning', title: 'ล้างคะแนนทั้งหมดตอนนี้?', text: 'คะแนนของกรรมการทุกคนจะกลับเป็นช่องว่าง', confirmButtonColor: '#C41E3A', showCancelButton: true, confirmButtonText: 'ล้างคะแนน', cancelButtonText: 'ยกเลิก', focusCancel: true });
+      if (!ok.isConfirmed) return;
+      withBusy(e.currentTarget, async () => {
+        try {
+          const res = await PKApi.post('resetFashionScores', { divisionId: '', reason, confirmText });
+          await Swal.fire({ icon: 'success', title: 'ล้างคะแนนแล้ว', confirmButtonColor: '#790D20',
+            html: `ล้างคะแนน ${res.clearedScores} รายการ · รีเซ็ตการส่งคะแนนของกรรมการ ${res.resetJudges} คน · ดึงผลรางวัลออก ${res.clearedResults} รายการ<br>กรรมการเปิดหน้าให้คะแนนใหม่ ระบบจะเริ่มจากช่องว่างให้เอง` });
+          location.hash = '#fashion-scores';
+        } catch (err) { showApiError(err); }
+      });
+    };
+  }
+
   Object.assign(A.views, {
+    'fashion-scores': viewScores, 'fashion-reset': viewReset,
     fashion: viewFashion, contestants: viewContestants, judges: viewJudges, criteria: viewCriteria,
     'live-scores': () => viewLive(false), ranking: () => viewRanking(false), finalize: () => viewRanking(true)
   });

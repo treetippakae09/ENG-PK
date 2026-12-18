@@ -174,7 +174,7 @@ window.PKPages['judge-scoring'] = function () {
           const st = S.bundle.scores[c.contestantId] || J.computeState(crit, {});
           return `<tr data-row="${esc(c.contestantId)}" class="${st.complete ? 'done' : ''}">
             <td class="sc-no">${esc(c.contestantNumber)}</td>
-            <td class="sc-who"><div class="who">${c.photoUrl ? `<img src="${esc(c.photoUrl)}" alt="" loading="lazy">` : ''}<div><b>${esc(c.studentName)}</b><small>${esc([c.classroomName, c.country].filter(Boolean).join(' · '))}</small></div></div></td>
+            <td class="sc-who"><div class="who">${c.photoUrl ? `<img src="${esc(c.photoUrl)}" alt="" loading="lazy">` : ''}<div><b>${esc(c.studentName)}</b><small>${esc([c.classroomName === c.studentName ? '' : c.classroomName, c.country].filter(Boolean).join(' · '))}</small></div></div></td>
             ${crit.criteria.map((k, ki) => { const v = st.scores[k.criterionId]; return `<td class="sc-k" data-label="${ki + 1}. ${esc(k.criterionName)}" data-max="/${esc(k.maxScore)}"><button type="button" class="cell ${v === null || v === undefined ? 'empty' : ''}" data-c="${esc(c.contestantId)}" data-k="${esc(k.criterionId)}" aria-label="${esc(c.contestantNumber)} ${esc(k.criterionName)}" ${dis}>${v === null || v === undefined ? '—' : esc(v)}</button></td>`; }).join('')}
             <td class="sc-total" data-label="รวม"><b data-total>${esc(st.totalScore)}</b><small class="m-max">/${esc(crit.maxTotal)}</small></td>
             <td class="sc-st" data-st>${rowStatusHtml(c.contestantId)}</td></tr>`;
@@ -340,7 +340,7 @@ window.PKPages['judge-scoring'] = function () {
         ${c.photoUrl ? `<img class="cphoto" src="${esc(c.photoUrl)}" alt="ภาพผู้เข้าประกวดหมายเลข ${esc(c.contestantNumber)}" loading="lazy">` : `<div class="cphoto ph"><img src="assets/images/decor/star.svg" alt=""></div>`}
         <div class="cinfo"><div class="cno">#${esc(c.contestantNumber)}</div>
           <h2>${esc(c.studentName)}</h2>
-          <div class="cmeta">${esc(c.classroomName)}${c.runwayOrder ? ` · ลำดับขึ้นเวที ${esc(c.runwayOrder)}` : ''}</div>
+          <div class="cmeta">${c.classroomName === c.studentName ? '' : esc(c.classroomName)}${c.runwayOrder ? ` · ลำดับขึ้นเวที ${esc(c.runwayOrder)}` : ''}</div>
           ${c.country || c.cultureName ? `<div class="cmeta"><i data-lucide="globe-2" style="width:15px;vertical-align:-3px"></i> ${esc([c.country, c.cultureName].filter(Boolean).join(' · '))}</div>` : ''}
           ${c.costumeName ? `<div class="cmeta">ชุด: ${esc(c.costumeName)}</div>` : ''}</div>
       </div>
