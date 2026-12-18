@@ -298,7 +298,7 @@
     ['ข้อมูลติดต่อ', ['contactPhone', 'contactEmail', 'contactLine', 'contactFacebook', 'schoolWebsite', 'contactAddress']],
     ['เปิด/ปิดโมดูล', ['module_news', 'module_calendar', 'module_competitions', 'module_registration', 'module_participants', 'module_results', 'module_ceremony', 'module_fashionShow', 'module_judges', 'module_certificates']],
     ['การแสดงผลและความเป็นส่วนตัว (PDPA)', ['animationEnabled', 'soundEnabled', 'showStatistics', 'participantDisclosure', 'showScoresPublic', 'registrationAutoConfirm']],
-    ['ระบบกรรมการและเวทีประกาศรางวัล', ['judgeMode', 'ceremonyAccessMode', 'ceremonyDefaultOrder', 'fashionCeremonyDisplay']]
+    ['ระบบกรรมการและเวทีประกาศรางวัล', ['judgeMode', 'ceremonyAccessMode', 'ceremonyDefaultOrder', 'fashionStageDisplay', 'ceremonyFashionOnly', 'fashionStageScoreboard']]
   ];
   const IMAGE_SETTINGS = {
     logoUrl: { def: '../assets/images/school-logo.png', hint: 'PNG พื้นหลังโปร่งใส แนะนำ 512×512 px ขึ้นไป · ไม่เกิน 5 MB · ใช้ทั้งเมนู ส่วนท้าย หน้า Login เวทีประกาศรางวัล และเอกสาร' },
