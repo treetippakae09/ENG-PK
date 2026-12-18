@@ -27,8 +27,10 @@
             <select class="form-control" name="fashionCompetitionId"><option value="">— เลือก (ต้องเป็นประเภทเดี่ยว) —</option>${ind.map((c) => `<option value="${esc(c.competitionId)}" ${c.competitionId === v.fashionCompetitionId ? 'selected' : ''}>${esc(c.nameTH)}${c.status !== 'published' ? ' (ยังไม่เผยแพร่)' : ''}</option>`).join('')}</select>
             <div class="form-hint">ผู้เข้าประกวดดึงจากใบสมัครที่ยืนยันแล้วของรายการนี้ — ไม่ต้องกรอกซ้ำ</div></div>
           <div class="form-group full"><label class="switch"><input type="checkbox" name="judgingOpen" ${v.judgingOpen ? 'checked' : ''}><span class="track"></span><span><b>เปิดระบบให้คะแนน</b> (ปิด = กรรมการดูได้แต่บันทึกไม่ได้)</span></label></div>
-          <div class="form-group"><label class="form-label">เริ่มช่วงเวลาประเมิน</label><input class="form-control" type="datetime-local" name="judgingStart" value="${esc(dtLocal(v.judgingStart))}"></div>
-          <div class="form-group"><label class="form-label">สิ้นสุดช่วงเวลาประเมิน</label><input class="form-control" type="datetime-local" name="judgingEnd" value="${esc(dtLocal(v.judgingEnd))}"></div>
+          <div class="form-group full"><label class="switch"><input type="checkbox" name="fashionAutoCeremony" ${v.fashionAutoCeremony ? 'checked' : ''}><span class="track"></span><span><b>ส่งผลขึ้นเวทีประกาศรางวัลอัตโนมัติ</b> เมื่อกรรมการทุกคนส่งคะแนนครบ (แยก ม.ต้น / ม.ปลาย · คะแนนเท่ากันได้รางวัลร่วม)</span></label></div>
+          <div class="form-group full"><label class="switch"><input type="checkbox" name="judgingUseTimeWindow" ${v.judgingUseTimeWindow ? 'checked' : ''}><span class="track"></span><span><b>จำกัดช่วงเวลาประเมิน</b> (ปิด = ไม่จำกัดเวลา กรรมการให้คะแนนได้ตลอดเมื่อเปิดระบบ)</span></label></div>
+          <div class="form-group" data-timed ${v.judgingUseTimeWindow ? '' : 'hidden'}><label class="form-label">เริ่มช่วงเวลาประเมิน</label><input class="form-control" type="datetime-local" name="judgingStart" value="${esc(dtLocal(v.judgingStart))}"></div>
+          <div class="form-group" data-timed ${v.judgingUseTimeWindow ? '' : 'hidden'}><label class="form-label">สิ้นสุดช่วงเวลาประเมิน</label><input class="form-control" type="datetime-local" name="judgingEnd" value="${esc(dtLocal(v.judgingEnd))}"></div>
           <div class="form-group"><label class="form-label">โหมดเข้าใช้งานของกรรมการ</label><select class="form-control" name="judgeMode">
             <option value="secure" ${v.judgeMode === 'secure' ? 'selected' : ''}>Secure Link — ลิงก์/QR เฉพาะบุคคล (แนะนำ)</option>
             <option value="simple" ${v.judgeMode === 'simple' ? 'selected' : ''}>Simple — เลือกชื่ออย่างเดียว</option></select>
@@ -47,13 +49,15 @@
         <li><a href="#criteria">เกณฑ์คะแนน</a>: สร้างและเผยแพร่เกณฑ์ของ ม.ต้น และ ม.ปลาย</li>
         <li><a href="#judges">กรรมการ</a>: เพิ่มกรรมการ กำหนดระดับชั้นที่รับผิดชอบ ส่งลิงก์/QR</li>
         <li>เปิดระบบให้คะแนน แล้วดูความคืบหน้าที่ <a href="#live-scores">ติดตามคะแนนสด</a></li>
-        <li><a href="#finalize">ตรวจสอบและยืนยันผล</a> → ผลเข้าระบบประกาศรางวัลอัตโนมัติ</li></ol></div></section>` : ''}`;
+        <li>${v.fashionAutoCeremony ? 'กรรมการส่งคะแนนครบ → ระบบยืนยันผลและส่งขึ้น <b>เวทีประกาศรางวัล</b> ให้เองทันที (ดูผลได้ที่ <a href="#finalize">ตรวจสอบและยืนยันผล</a>)' : '<a href="#finalize">ตรวจสอบและยืนยันผล</a> → ผลเข้าระบบประกาศรางวัลอัตโนมัติ'}</li></ol></div></section>` : ''}`;
     icons();
     const f = document.getElementById('fsform');
+    f.judgingUseTimeWindow.onchange = () => f.querySelectorAll('[data-timed]').forEach((x) => { x.hidden = !f.judgingUseTimeWindow.checked; });
     f.onsubmit = (e) => {
       e.preventDefault();
       withBusy(document.getElementById('fssave'), async () => {
         const out = { fashionCompetitionId: f.fashionCompetitionId.value, judgingOpen: f.judgingOpen.checked, judgingStart: f.judgingStart.value, judgingEnd: f.judgingEnd.value,
+          judgingUseTimeWindow: f.judgingUseTimeWindow.checked, fashionAutoCeremony: f.fashionAutoCeremony.checked,
           judgeMode: f.judgeMode.value, fashionHonorableCount: f.fashionHonorableCount.value };
         try { await PKApi.post('updateSettings', { settings: out }); toast('success', 'บันทึกแล้ว'); viewFashion(); } catch (err) { showApiError(err); }
       });
@@ -331,7 +335,7 @@
         ${d.scoringMatrix.map((r, ri) => `<tr><td><b>${esc(r.contestantNumber)}</b></td><td>${esc(r.studentName)}<div class="member-line">${esc(r.gradeName)}</div></td>
           ${d.judges.map((j) => { const x = r.cells[j.judgeId]; const col = CELL[x.status] || CELL.none; return `<td><button type="button" class="status-chip" data-cell="${ri}|${esc(j.judgeId)}" style="border:0;cursor:${x.details ? 'pointer' : 'default'};background:${col[0]};color:${col[1]}">${x.status === 'na' ? '—' : x.total !== undefined ? esc(x.total) + '/' + esc(x.max) : col[2]}</button></td>`; }).join('')}</tr>`).join('') || '<tr><td colspan="3" class="muted">ยังไม่มีผู้เข้าประกวด</td></tr>'}</tbody></table></div></section>
       ${d.rankings.map((rk) => `<section class="panel"><div class="panel-head"><h2>อันดับชั่วคราว — ${esc(rk.educationLevelNameTH)}</h2><span class="status-chip needs_review">Provisional Ranking · ห้ามนำไปประกาศ</span>
-        ${rk.officialReady ? '<a class="btn btn-sm btn-gold" href="#finalize">พร้อมจัดอันดับทางการ</a>' : ''}</div>
+        <a class="btn btn-sm btn-gold" href="#finalize"><i data-lucide="megaphone"></i> ${rk.officialReady ? 'กรรมการส่งครบ — ไปประกาศรางวัล' : 'ประกาศรางวัลตอนนี้'}</a></div>
         <div class="table-wrap"><table class="table"><thead><tr><th>อันดับ</th><th>#</th><th>ผู้เข้าประกวด</th><th>เฉลี่ย</th><th>รวม</th><th>%</th><th>กรรมการให้ครบ</th></tr></thead><tbody>
         ${rk.provisional.map((r) => `<tr><td>${r.rank === null ? '-' : r.rank}${r.tie ? ' <span class="status-chip needs_review">Tie</span>' : ''}</td><td>${esc(r.contestantNumber)}</td><td>${esc(r.studentName)} <span class="member-line">${esc(r.gradeName)}</span></td>
           <td><b>${r.averageScore === null ? '-' : esc(r.averageScore)}</b>/${esc(rk.maxTotal)}</td><td>${esc(r.totalScore)}</td><td>${r.percent === null ? '-' : esc(r.percent)}</td><td>${esc(r.completedJudgeCount)}/${esc(r.requiredJudgeCount)}</td></tr>`).join('')}</tbody></table></div></section>`).join('')}`;
@@ -368,9 +372,11 @@
         const st = dv.resultState || {};
         const p = dv.proposal;
         return `<section class="panel"><div class="panel-head"><h2>${esc(dv.educationLevelNameTH)}</h2>
-          <span class="status-chip ${dv.ready ? 'published' : 'draft'}">${official ? (dv.ready ? 'พร้อมจัดอันดับทางการ' : 'ยังไม่พร้อม') : 'อันดับชั่วคราว'}</span>
+          <span class="status-chip ${dv.ready ? (dv.usingAvailable ? 'needs_review' : 'published') : 'draft'}">${official ? (dv.ready ? (dv.usingAvailable ? 'ประกาศได้ (ใช้คะแนนที่มีอยู่)' : 'กรรมการส่งครบ — พร้อมประกาศ') : 'ยังไม่พร้อม') : 'อันดับชั่วคราว'}</span>
           ${st.status && st.status !== 'none' ? `<span class="status-chip ${esc(st.status)}">ผล: ${esc(st.statusLabel)}</span>` : ''}${st.needsReview ? '<span class="status-chip needs_review">ต้องตรวจสอบใหม่</span>' : ''}
           <span class="member-line">คะแนนเต็ม ${esc(dv.maxTotal)} ต่อกรรมการ</span></div>
+          ${official && dv.usingAvailable && dv.ready ? `<div class="panel-body" style="padding-bottom:0"><div class="alert alert-warn"><i data-lucide="users"></i><div><b>กรรมการยังส่งคะแนนไม่ครบ</b> — อันดับด้านล่างคำนวณจาก<b>คะแนนเฉลี่ยของกรรมการที่ให้คะแนนครบทุกเกณฑ์แล้ว ณ ตอนนี้</b> (นับทั้งที่ส่งแล้วและยังไม่กดส่ง) กด "ประกาศรางวัลตอนนี้" เพื่อส่งขึ้นเวทีได้เลย
+            <ul style="margin:6px 0 0;padding-left:18px">${dv.officialIssues.slice(0, 6).map((x) => `<li>${esc(x)}</li>`).join('')}${dv.officialIssues.length > 6 ? `<li>และอีก ${dv.officialIssues.length - 6} รายการ</li>` : ''}</ul></div></div></div>` : ''}
           ${dv.issues.length ? `<div class="panel-body" style="padding-bottom:0"><div class="alert alert-warn"><i data-lucide="alert-triangle"></i><div><ul style="margin:0;padding-left:18px">${dv.issues.slice(0, 8).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div></div>` : ''}
           ${dv.warnings.length ? `<div class="panel-body" style="padding-bottom:0">${dv.warnings.map((w) => `<div class="alert alert-info"><i data-lucide="info"></i><div>${esc(w)}</div></div>`).join('')}</div>` : ''}
           <div class="table-wrap"><table class="table"><thead><tr><th>อันดับ</th><th>#</th><th>ผู้เข้าประกวด</th><th>คะแนนเฉลี่ย</th><th>คะแนนรวม</th><th>คะแนนเต็มรวม</th><th>%</th><th>กรรมการ</th><th>รางวัลที่เสนอ</th></tr></thead><tbody>
@@ -403,13 +409,16 @@
       };
       box.querySelector('[data-finalize]').onclick = (e) => withBusy(e.currentTarget, async () => {
         const order = [];
-        box.querySelectorAll('[data-tie]').forEach((sel) => { if (sel.value) order.push(...sel.value.split(',')); });
-        const ok = await Swal.fire({ icon: 'question', title: `ยืนยันผล ${dv.educationLevelNameTH}?`, confirmButtonColor: '#790D20', showCancelButton: true, confirmButtonText: 'ยืนยันผลและส่งเข้าระบบประกาศรางวัล', cancelButtonText: 'ยกเลิก',
-          html: `ระบบจะบันทึก Ranking Snapshot ส่งผลเข้าสู่ Results และล็อกผล${specials.length ? `<br>รางวัลพิเศษ ${specials.length} รางวัล` : ''}<br><label style="display:inline-flex;gap:6px;margin-top:10px"><input type="checkbox" id="fz-cer" checked> เปิดสถานะพร้อมประกาศบนเวที (Ceremony Ready)</label>`,
+        let share = false;
+        box.querySelectorAll('[data-tie]').forEach((sel) => { if (sel.value === '__share__') share = true; else if (sel.value) order.push(...sel.value.split(',')); });
+        const missingTie = [...box.querySelectorAll('[data-tie]')].some((sel) => !sel.value);
+        if (missingTie) { Swal.fire({ icon: 'warning', title: 'กรุณาเลือกวิธีตัดสินคะแนนเท่ากัน', text: 'เลือกลำดับ หรือเลือก "ให้รางวัลร่วม"', confirmButtonColor: '#790D20' }); return; }
+        const ok = await Swal.fire({ icon: 'question', title: `${dv.usingAvailable ? 'ประกาศรางวัลตอนนี้' : 'ยืนยันผล'} ${dv.educationLevelNameTH}?`, confirmButtonColor: '#790D20', showCancelButton: true, confirmButtonText: 'ยืนยันผลและส่งเข้าระบบประกาศรางวัล', cancelButtonText: 'ยกเลิก',
+          html: `${dv.usingAvailable ? '<b style="color:#C41E3A">ใช้คะแนนเฉลี่ยของกรรมการที่ให้คะแนนแล้วเท่านั้น</b> — คะแนนที่กรรมการกรอกหลังจากนี้จะไม่ถูกนำมาคิด (ต้อง "เปิดแก้ไขผล" แล้วประกาศใหม่)<br>' : ''}ระบบจะบันทึก Ranking Snapshot ส่งผลเข้าสู่ Results และล็อกผล${specials.length ? `<br>รางวัลพิเศษ ${specials.length} รางวัล` : ''}<br><label style="display:inline-flex;gap:6px;margin-top:10px"><input type="checkbox" id="fz-cer" checked> เปิดสถานะพร้อมประกาศบนเวที (Ceremony Ready)</label>`,
           preConfirm: () => document.getElementById('fz-cer').checked });
         if (!ok.isConfirmed) return;
         try {
-          await PKApi.post('finalizeFashionRanking', { divisionId: dv.divisionId, tieBreakOrder: order, specialAwards: specials, enableCeremony: ok.value });
+          await PKApi.post('finalizeFashionRanking', { divisionId: dv.divisionId, tieBreakOrder: order, shareTies: share, useAvailable: !!dv.usingAvailable, specialAwards: specials, enableCeremony: ok.value });
           await Swal.fire({ icon: 'success', title: 'ยืนยันผลแล้ว', html: 'ผลเข้าสู่ระบบประกาศรางวัลแล้ว — เผยแพร่บนเว็บได้ที่เมนู <b>จัดการผลการแข่งขัน</b>', confirmButtonColor: '#790D20' });
           viewRanking(true);
         } catch (err) { showApiError(err); }
@@ -428,9 +437,9 @@
     const nameOf = (id) => { const r = dv.rows.find((x) => x.contestantId === id); return '#' + r.contestantNumber + ' ' + r.studentName; };
     return `<div class="panel-body" id="fz-${di}" style="border-top:1px solid var(--border)">
       ${ties.length ? `<div class="alert alert-warn"><i data-lucide="scale"></i><div><b>คะแนนเท่ากันหลังใช้เกณฑ์ตัดสินครบแล้ว</b> — ระบบไม่สุ่มผู้ชนะ กรุณาเลือกลำดับตามมติคณะกรรมการ
-        ${ties.map((t) => `<div style="margin-top:8px"><b>${esc(t.label)}</b><select class="form-control" data-tie style="margin-top:4px"><option value="">— เลือกลำดับ —</option>${perms(t.contestantIds).map((p) => `<option value="${esc(p.join(','))}">${esc(p.map(nameOf).join(' > '))}</option>`).join('')}</select></div>`).join('')}</div></div>` : ''}
+        ${ties.map((t) => `<div style="margin-top:8px"><b>${esc(t.label)}</b><select class="form-control" data-tie style="margin-top:4px"><option value="">— เลือกลำดับ —</option><option value="__share__">ให้รางวัลร่วม (ได้รางวัลเดียวกันทั้งหมด)</option>${perms(t.contestantIds).map((p) => `<option value="${esc(p.join(','))}">${esc(p.map(nameOf).join(' > '))}</option>`).join('')}</select></div>`).join('')}</div></div>` : ''}
       <div class="toolbar" style="justify-content:space-between"><div><button type="button" class="btn btn-sm btn-outline" data-sp-add><i data-lucide="star"></i> เพิ่มรางวัลพิเศษ</button><div data-sp-list style="margin-top:6px"></div></div>
-        <button type="button" class="btn btn-gold" data-finalize><i data-lucide="badge-check"></i> ยืนยันผล (Finalize Results)</button></div></div>`;
+        <button type="button" class="btn btn-gold" data-finalize><i data-lucide="${dv.usingAvailable ? 'megaphone' : 'badge-check'}"></i> ${dv.usingAvailable ? 'ประกาศรางวัลตอนนี้ (ใช้คะแนนที่มีอยู่)' : 'ยืนยันผลและประกาศรางวัล'}</button></div></div>`;
   }
 
   Object.assign(A.views, {

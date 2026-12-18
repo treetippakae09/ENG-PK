@@ -116,7 +116,7 @@
     { id: 'criteria', th: 'จัดการเกณฑ์คะแนน', icon: 'list-checks' },
     { id: 'live-scores', th: 'ติดตามคะแนนสด', icon: 'activity' },
     { id: 'ranking', th: 'ประมวลผลและจัดอันดับ', icon: 'bar-chart-3' },
-    { id: 'finalize', th: 'ตรวจสอบและยืนยันผล', icon: 'badge-check' },
+    { id: 'finalize', th: 'จัดอันดับและประกาศรางวัล', icon: 'megaphone' },
     { group: 'Ceremony & Reports' },
     { id: 'ceremony', th: 'ตั้งค่าเวทีประกาศรางวัล', icon: 'award' },
     { id: 'reports', th: 'รายงานและส่งออกเอกสาร', icon: 'file-down' },

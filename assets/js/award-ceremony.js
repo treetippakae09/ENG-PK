@@ -85,7 +85,8 @@ window.PKPages['award-ceremony'] = function () {
         <p style="font-size:.85rem;margin-top:6px">${S.fromCache ? '⚠️ ออฟไลน์ — ใช้ชุดผลที่โหลดไว้เมื่อ ' : 'โหลดผลแล้วเมื่อ '}${esc(fmt.dateTime(d.loadedAt))} · ใช้งานต่อได้แม้อินเทอร์เน็ตขัดข้อง</p></div>
         <button class="btn btn-ghost-light btn-sm" id="reload" style="margin-left:auto"><i data-lucide="refresh-cw"></i> โหลดผลใหม่</button></div>
 
-      ${!d.divisions.length ? `<div style="margin-top:20px">${PK.stateBox('empty', 'ยังไม่มีผลที่พร้อมประกาศ', 'ผู้ดูแลระบบต้องกด "เปิดให้เวทีประกาศรางวัล" ในเมนูจัดการผลการแข่งขันก่อน')}</div>` : `
+      <p class="watch-line" aria-live="polite"><span class="dot"></span> ตรวจหาผลใหม่อัตโนมัติทุก 15 วินาที — เมื่อกรรมการส่งคะแนนครบ ผลจะขึ้นในรายการนี้เอง</p>
+      ${!d.divisions.length ? `<div style="margin-top:20px">${PK.stateBox('empty', 'ยังไม่มีผลที่พร้อมประกาศ', 'รอกรรมการส่งคะแนนครบ ระบบจะเพิ่มผลให้อัตโนมัติ (หรือผู้ดูแลกด "เปิดให้เวทีประกาศรางวัล" ในเมนูจัดการผลการแข่งขัน)')}</div>` : `
       <section class="panel" style="margin-top:18px"><div class="panel-head"><h2>1. เลือกรายการและช่วงชั้นที่จะประกาศ</h2>
         <div class="toolbar"><button class="btn btn-sm btn-outline" id="selall">เลือกทั้งหมด</button><button class="btn btn-sm btn-outline" id="selnone">ล้าง</button></div></div>
         <div class="panel-body"><div class="div-pick">${Object.keys(byComp).map((cid) => byComp[cid].list.map((x) => `<label>
@@ -451,5 +452,20 @@ window.PKPages['award-ceremony'] = function () {
   document.addEventListener('fullscreenchange', () => { const b = document.getElementById('cFull'); if (b) { b.innerHTML = `<i data-lucide="${document.fullscreenElement ? 'minimize' : 'maximize'}"></i>`; icons(); } });
 
   document.body.classList.add('ceremony');
+  /* ตรวจหาผลใหม่เป็นระยะ (เฉพาะหน้าเลือกรายการ — ไม่รบกวนตอนกำลังประกาศบนเวที) */
+  const sig = (data) => (data ? data.divisions.map((x) => x.divisionId + ':' + x.resultStatus + ':' + x.awards.reduce((n, a) => n + a.winners.length, 0)).join('|') : '');
+  async function poll() {
+    if (!document.body.classList.contains('setup-mode') || !S.data || S.fromCache || document.hidden) return;
+    let data;
+    try { data = await PKApi.post('getCeremonyResults', { token: token() }, { auth: false }); } catch (e) { return; }
+    if (!document.body.classList.contains('setup-mode') || sig(data) === sig(S.data)) return;
+    const known = new Set(S.data.divisions.map((x) => x.divisionId));
+    const added = data.divisions.filter((x) => !known.has(x.divisionId));
+    S.data = data; saveCache(data);
+    S.selected = S.selected.filter((id) => data.divisions.some((x) => x.divisionId === id)).concat(added.map((x) => x.divisionId));
+    renderSetup();
+    if (added.length) PK.toast('success', 'ผลพร้อมประกาศแล้ว: ' + added.map((x) => x.competitionNameTH + ' ' + x.educationLevelNameTH).join(', '));
+  }
+  setInterval(poll, 15000);
   load();
 };
