@@ -27,7 +27,9 @@
             <select class="form-control" name="fashionCompetitionId"><option value="">— เลือก (ต้องเป็นประเภทเดี่ยว) —</option>${ind.map((c) => `<option value="${esc(c.competitionId)}" ${c.competitionId === v.fashionCompetitionId ? 'selected' : ''}>${esc(c.nameTH)}${c.status !== 'published' ? ' (ยังไม่เผยแพร่)' : ''}</option>`).join('')}</select>
             <div class="form-hint">ผู้เข้าประกวดดึงจากใบสมัครที่ยืนยันแล้วของรายการนี้ — ไม่ต้องกรอกซ้ำ</div></div>
           <div class="form-group full"><label class="switch"><input type="checkbox" name="judgingOpen" ${v.judgingOpen ? 'checked' : ''}><span class="track"></span><span><b>เปิดระบบให้คะแนน</b> (ปิด = กรรมการดูได้แต่บันทึกไม่ได้)</span></label></div>
-          <div class="form-group full"><label class="switch"><input type="checkbox" name="fashionAutoCeremony" ${v.fashionAutoCeremony ? 'checked' : ''}><span class="track"></span><span><b>ส่งผลขึ้นเวทีประกาศรางวัลอัตโนมัติ</b> เมื่อกรรมการทุกคนส่งคะแนนครบ (แยก ม.ต้น / ม.ปลาย · คะแนนเท่ากันได้รางวัลร่วม)</span></label></div>
+          <div class="form-group full"><label class="switch"><input type="checkbox" name="fashionCombinedRanking" ${v.fashionCombinedRanking ? 'checked' : ''}><span class="track"></span><span><b>แข่งรวมทุกระดับชั้น (ม.1–ม.6)</b> — จัดอันดับและประกาศรางวัลชุดเดียว ไม่แยก ม.ต้น / ม.ปลาย</span></label></div>
+          <div class="form-group full"><label class="switch"><input type="checkbox" name="fashionAutoCeremony" ${v.fashionAutoCeremony ? 'checked' : ''}><span class="track"></span><span><b>ส่งผลขึ้นเวทีประกาศรางวัลอัตโนมัติ</b> เมื่อกรรมการทุกคนส่งคะแนนครบ (คะแนนเท่ากันได้รางวัลร่วม)</span></label></div>
+          <div class="form-group full"><label class="switch"><input type="checkbox" name="stageAnnounceWithoutLogin" ${v.stageAnnounceWithoutLogin ? 'checked' : ''}><span class="track"></span><span><b>หน้าเวทีกด "ประกาศรางวัลตอนนี้" ได้โดยไม่ต้องใส่รหัสแอดมิน</b> (ผู้ที่เปิดหน้าเวทีได้จะกดประกาศได้ — ล้างคะแนน/แก้ผลยังต้องเป็นแอดมิน)</span></label></div>
           <div class="form-group full"><label class="switch"><input type="checkbox" name="judgingUseTimeWindow" ${v.judgingUseTimeWindow ? 'checked' : ''}><span class="track"></span><span><b>จำกัดช่วงเวลาประเมิน</b> (ปิด = ไม่จำกัดเวลา กรรมการให้คะแนนได้ตลอดเมื่อเปิดระบบ)</span></label></div>
           <div class="form-group" data-timed ${v.judgingUseTimeWindow ? '' : 'hidden'}><label class="form-label">เริ่มช่วงเวลาประเมิน</label><input class="form-control" type="datetime-local" name="judgingStart" value="${esc(dtLocal(v.judgingStart))}"></div>
           <div class="form-group" data-timed ${v.judgingUseTimeWindow ? '' : 'hidden'}><label class="form-label">สิ้นสุดช่วงเวลาประเมิน</label><input class="form-control" type="datetime-local" name="judgingEnd" value="${esc(dtLocal(v.judgingEnd))}"></div>
@@ -58,6 +60,7 @@
       withBusy(document.getElementById('fssave'), async () => {
         const out = { fashionCompetitionId: f.fashionCompetitionId.value, judgingOpen: f.judgingOpen.checked, judgingStart: f.judgingStart.value, judgingEnd: f.judgingEnd.value,
           judgingUseTimeWindow: f.judgingUseTimeWindow.checked, fashionAutoCeremony: f.fashionAutoCeremony.checked,
+          fashionCombinedRanking: f.fashionCombinedRanking.checked, stageAnnounceWithoutLogin: f.stageAnnounceWithoutLogin.checked,
           judgeMode: f.judgeMode.value, fashionHonorableCount: f.fashionHonorableCount.value };
         try { await PKApi.post('updateSettings', { settings: out }); toast('success', 'บันทึกแล้ว'); viewFashion(); } catch (err) { showApiError(err); }
       });
@@ -392,7 +395,7 @@
       ${official ? `<section class="panel reset-zone"><div class="panel-head"><h2><i data-lucide="eraser"></i> ล้างคะแนนและเริ่มใหม่</h2></div><div class="panel-body">
         <p style="margin-top:0">ใช้หลังซ้อม หรือเมื่อต้องการให้กรรมการให้คะแนนใหม่ทั้งหมด — คะแนนของกรรมการทุกคนในช่วงชั้นที่เลือกจะกลับเป็นช่องว่าง สถานะ "ส่งแล้ว" ถูกรีเซ็ต และผลรางวัลที่ประกาศแล้วจะถูกดึงออกจากเวทีและหน้าประกาศผล</p>
         <p class="form-hint">ข้อมูลเดิมไม่ถูกลบจริง — เก็บไว้ใน Google Sheets เป็นประวัติ (สถานะ void) · ผู้เข้าประกวด เกณฑ์ และรายชื่อกรรมการยังอยู่ครบ</p>
-        <div class="toolbar" style="gap:10px;flex-wrap:wrap"><select class="form-control" id="rs-div" style="max-width:280px"><option value="">ทุกช่วงชั้น</option>${d.divisions.map((dv) => `<option value="${esc(dv.divisionId)}">${esc(dv.educationLevelNameTH)}</option>`).join('')}</select>
+        <div class="toolbar" style="gap:10px;flex-wrap:wrap"><select class="form-control" id="rs-div" style="max-width:280px"><option value="">ทุกช่วงชั้น</option>${d.divisions.filter((dv) => !dv.combined).map((dv) => `<option value="${esc(dv.divisionId)}">${esc(dv.educationLevelNameTH)}</option>`).join('')}</select>
           <button class="btn btn-danger" id="rs-go"><i data-lucide="eraser"></i> ล้างคะแนน…</button></div></div></section>` : ''}`;
     icons();
     if (official) document.getElementById('rs-go').onclick = async () => {
