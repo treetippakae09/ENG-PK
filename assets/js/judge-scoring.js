@@ -2,13 +2,17 @@
  * PK Christmas 2026 — judge-scoring.js (หน้ากรรมการให้คะแนน)
  * Tab ม.1–ม.6 (เฉพาะที่ได้รับมอบหมาย) · คะแนนบันทึกอัตโนมัติทุกครั้งที่แก้ — ไม่มีปุ่มบันทึกรายคน/รายชั้น
  * ส่งคะแนนครั้งสุดท้าย "ครั้งเดียว" ที่หน้าตรวจสอบคะแนน (judge-review.html)
+ * มุมมอง: "ตารางคะแนน" (ค่าเริ่มต้น — เห็นทุกคน × ทุกเกณฑ์ แตะช่องแล้วเลือกตัวเลข) | "ทีละคน" (การ์ดเดิม)
+ * ทุกครั้งที่เลือกตัวเลข: เก็บลงเครื่องทันที (localStorage) แล้วส่งเข้าระบบอัตโนมัติ — รีเฟรช/ปิดหน้า/เน็ตหลุด คะแนนไม่หาย
  */
 window.PKPages = window.PKPages || {};
 window.PKPages['judge-scoring'] = function () {
   const J = window.PKJudge;
   const { esc } = J;
   const root = document.getElementById('judge-root');
-  const S = { bundle: null, store: null, saver: null, gradeId: null, cid: null, locked: false, statusOf: {}, savedAt: {} };
+  const VIEW_KEY = 'pk_judge_view';
+  const S = { bundle: null, store: null, saver: null, gradeId: null, cid: null, locked: false, statusOf: {}, savedAt: {},
+    view: (() => { try { return localStorage.getItem(VIEW_KEY) || 'table'; } catch (e) { return 'table'; } })(), pick: null };
   const STATUS_TEXT = {
     saving: ['loader', 'กำลังบันทึก...'], saved: ['check-circle-2', 'บันทึกอัตโนมัติแล้ว'], pending: ['clock', 'รอส่งข้อมูล'],
     offline: ['wifi-off', 'ออฟไลน์ — เก็บไว้ในเครื่องแล้ว จะส่งเมื่อกลับมาออนไลน์'], retrying: ['refresh-cw', 'กำลังลองใหม่'],
@@ -43,7 +47,7 @@ window.PKPages['judge-scoring'] = function () {
           <div><div class="jbar-name"><i data-lucide="user-check"></i> ${esc(b.judge.judgeName)}</div><div class="jbar-sub">${esc(b.competition.nameTH)}</div></div>
           <div class="jbar-actions">
             <span class="sync-pill" id="sync-pill" aria-live="polite"></span>
-            <a class="btn btn-gold btn-sm" href="judge-review.html"><i data-lucide="list-checks"></i> ตรวจสอบและส่งคะแนน</a>
+            <a class="btn btn-gold btn-sm" href="judge-review.html"><i data-lucide="list-checks"></i> <span class="lg">ตรวจสอบและส่งคะแนน</span><span class="sm">ส่งคะแนน</span></a>
             <button class="btn btn-sm btn-ghost-light" id="jlogout" title="เปลี่ยนกรรมการ"><i data-lucide="log-out"></i></button>
           </div>
         </div>
@@ -54,14 +58,33 @@ window.PKPages['judge-scoring'] = function () {
       ${!b.judging.isOpenNow && !S.locked ? `<div class="alert alert-warn jbanner"><i data-lucide="clock"></i><div>${esc(b.judging.message)} — ดูข้อมูลได้แต่ยังบันทึกคะแนนไม่ได้</div></div>` : ''}
       ${!S.store.persistent ? '<div class="alert alert-danger jbanner"><i data-lucide="alert-triangle"></i><div>เบราว์เซอร์นี้ไม่อนุญาตให้เก็บข้อมูลในเครื่อง หากอินเทอร์เน็ตหลุดคะแนนที่ยังไม่ส่งอาจหายเมื่อปิดหน้า</div></div>' : ''}
       <nav class="gtabs" id="gtabs" role="tablist" aria-label="ระดับชั้น"></nav>
-      <div id="cstrip" class="cstrip"></div>
-      <section id="panel" class="jpanel" aria-live="polite"></section>`;
+      <div class="vtoggle" role="group" aria-label="รูปแบบการให้คะแนน">
+        <button type="button" data-view="table" aria-pressed="${S.view === 'table'}"><i data-lucide="table-2"></i> ตารางคะแนน</button>
+        <button type="button" data-view="card" aria-pressed="${S.view === 'card'}"><i data-lucide="user-round"></i> ทีละคน</button>
+      </div>
+      <div id="cstrip" class="cstrip" ${S.view === 'table' ? 'hidden' : ''}></div>
+      <section id="panel" class="jpanel ${S.view === 'table' ? 'is-table' : ''}" aria-live="polite"></section>
+      <div class="npick-backdrop" id="npick-bd" hidden></div>
+      <div class="npick" id="npick" role="dialog" aria-modal="true" aria-labelledby="npick-title" hidden></div>`;
     root.querySelector('#jlogout').onclick = async () => {
       if (S.saver.pendingCount()) { const ok = await PK.confirmDialog('ยังมีคะแนนรอส่ง', 'คะแนนที่รอส่งจะยังเก็บอยู่ในอุปกรณ์นี้', 'ออกจากระบบ'); if (!ok) return; }
       J.logout();
     };
+    root.querySelectorAll('[data-view]').forEach((b) => b.onclick = () => setView(b.dataset.view));
+    document.getElementById('npick-bd').onclick = closePicker;
     renderTabs(); renderStrip(); renderPanel(); renderProgress();
     PK.icons();
+  }
+
+  function setView(v) {
+    if (v === S.view) return;
+    closePicker();
+    S.view = v;
+    try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* ignore */ }
+    root.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+    document.getElementById('cstrip').hidden = v === 'table';
+    document.getElementById('panel').classList.toggle('is-table', v === 'table');
+    renderStrip(); renderPanel();
   }
 
   function renderTabs() {
@@ -94,8 +117,211 @@ window.PKPages['judge-scoring'] = function () {
     el.querySelector('#cjump').onchange = (e) => selectContestant(e.target.value);
   }
 
+  /* ---------------- ตารางคะแนน ---------------- */
+  /** ค่าที่เลือกได้ของเกณฑ์ (ไม่เกิน 61 ปุ่ม — เกินนั้นใช้ช่องพิมพ์) */
+  function valuesOf(k) {
+    const step = k.scoreStep > 0 ? k.scoreStep : 1;
+    const n = Math.floor((k.maxScore - k.minScore) / step + 1e-9) + 1;
+    if (n > 61) return null;
+    const f = Math.pow(10, k.decimalPlaces || 0);
+    return Array.from({ length: n }, (_, i) => Math.round((k.minScore + i * step) * f) / f);
+  }
+  const fmtVal = (v) => (v === null || v === undefined ? '' : String(v));
+
+  /** บันทึกคะแนน 1 ช่อง: อัปเดตหน้าจอ → เก็บในเครื่องทันที → ส่งเข้าระบบอัตโนมัติ */
+  function setScore(c, crit, kid, value) {
+    if (!canEdit()) return;
+    const prev = (S.bundle.scores[c.contestantId] || {}).scores || {};
+    const merged = Object.assign({}, prev, { [kid]: value });
+    S.bundle.scores[c.contestantId] = Object.assign({}, S.bundle.scores[c.contestantId] || {}, J.computeState(crit, merged));
+    S.saver.change(c.contestantId, merged, crit.version);
+    if (S.view === 'table') updateRow(c.contestantId); else updateTotal();
+    renderTabs(); renderProgress(); renderStrip(); updateSyncPill();
+  }
+
+  function rowStatusHtml(cid) {
+    const st = (S.statusOf[cid] || {}).status;
+    const s = S.bundle.scores[cid];
+    if (S.locked) return '<span class="rs locked"><i data-lucide="lock"></i> ส่งแล้ว</span>';
+    if (st === 'saving' || st === 'retrying') return '<span class="rs saving"><i data-lucide="loader"></i> กำลังบันทึก</span>';
+    if (st === 'offline') return '<span class="rs offline"><i data-lucide="wifi-off"></i> เก็บในเครื่องแล้ว</span>';
+    if (st === 'error') return '<span class="rs error"><i data-lucide="alert-circle"></i> ลองใหม่</span>';
+    if (S.saver.isPending(cid)) return '<span class="rs pending"><i data-lucide="clock"></i> รอส่ง</span>';
+    if (!s || !s.filledCount) return '<span class="rs none">ยังไม่ให้คะแนน</span>';
+    const at = S.savedAt[cid] || s.lastAutoSavedAt;
+    return `<span class="rs saved"><i data-lucide="check-circle-2"></i> บันทึกแล้ว${at ? ' ' + esc(fmtTime(at).slice(0, 5)) : ''}</span>`;
+  }
+
+  function renderTable() {
+    const panel = document.getElementById('panel');
+    const list = contestantsOf(S.gradeId);
+    const g = S.bundle.grades.find((x) => x.gradeId === S.gradeId);
+    if (!list.length) { panel.innerHTML = PK.stateBox('empty', g ? `${g.gradeName} ไม่มีผู้เข้าประกวด` : 'เลือกระดับชั้น', g ? 'ระดับชั้นนี้ไม่นับเป็นงานค้าง' : ''); PK.icons(); return; }
+    const crit = critOf(list[0]);
+    if (!crit) { panel.innerHTML = PK.stateBox('empty', 'ยังไม่มีเกณฑ์การให้คะแนน', 'ผู้ดูแลระบบยังไม่ได้เผยแพร่เกณฑ์ของช่วงชั้นนี้'); PK.icons(); return; }
+    const dis = canEdit() ? '' : 'disabled';
+    panel.innerHTML = `
+      <details class="crit-guide" ${window.matchMedia('(max-width: 640px)').matches ? '' : 'open'}>
+        <summary class="cg-head"><i data-lucide="clipboard-list"></i> เกณฑ์การให้คะแนน · ${esc(g ? g.gradeName : '')} <span>รวม ${esc(crit.maxTotal)} คะแนน</span><i data-lucide="chevron-down" class="cg-caret"></i></summary>
+        <ol class="cg-list">${crit.criteria.map((k) => `<li><b>${esc(k.criterionName)}</b> <span class="cg-max">${esc(k.minScore)}–${esc(k.maxScore)}</span>${k.description ? `<small>${esc(k.description)}</small>` : ''}</li>`).join('')}</ol>
+        <p class="cg-tip"><i data-lucide="mouse-pointer-click"></i> แตะช่องคะแนน แล้วเลือกตัวเลข — ระบบบันทึกทันทีและเลื่อนไปช่องถัดไปให้เอง</p>
+      </details>
+      <div class="stable-wrap"><table class="stable" style="--n:${Math.min(5, crit.criteria.length)}">
+        <thead><tr><th class="sc-no">#</th><th class="sc-who">ผู้เข้าประกวด</th>
+          ${crit.criteria.map((k, i) => `<th class="sc-k" title="${esc(k.description || '')}"><span>${i + 1}. ${esc(k.criterionName)}</span><small>เต็ม ${esc(k.maxScore)}</small></th>`).join('')}
+          <th class="sc-total">รวม<small>/${esc(crit.maxTotal)}</small></th><th class="sc-st">สถานะ</th></tr></thead>
+        <tbody>${list.map((c) => {
+          const st = S.bundle.scores[c.contestantId] || J.computeState(crit, {});
+          return `<tr data-row="${esc(c.contestantId)}" class="${st.complete ? 'done' : ''}">
+            <td class="sc-no">${esc(c.contestantNumber)}</td>
+            <td class="sc-who"><div class="who">${c.photoUrl ? `<img src="${esc(c.photoUrl)}" alt="" loading="lazy">` : ''}<div><b>${esc(c.studentName)}</b><small>${esc([c.classroomName, c.country].filter(Boolean).join(' · '))}</small></div></div></td>
+            ${crit.criteria.map((k, ki) => { const v = st.scores[k.criterionId]; return `<td class="sc-k" data-label="${ki + 1}. ${esc(k.criterionName)}" data-max="/${esc(k.maxScore)}"><button type="button" class="cell ${v === null || v === undefined ? 'empty' : ''}" data-c="${esc(c.contestantId)}" data-k="${esc(k.criterionId)}" aria-label="${esc(c.contestantNumber)} ${esc(k.criterionName)}" ${dis}>${v === null || v === undefined ? '—' : esc(v)}</button></td>`; }).join('')}
+            <td class="sc-total" data-label="รวม"><b data-total>${esc(st.totalScore)}</b><small class="m-max">/${esc(crit.maxTotal)}</small></td>
+            <td class="sc-st" data-st>${rowStatusHtml(c.contestantId)}</td></tr>`;
+        }).join('')}</tbody></table></div>
+      <div class="table-foot"><span class="muted"><i data-lucide="shield-check"></i> คะแนนเก็บในอุปกรณ์นี้ทันทีที่เลือก และส่งเข้าระบบอัตโนมัติ — รีเฟรชหรือเน็ตหลุดก็ไม่หาย</span>
+        <a class="btn btn-primary" href="judge-review.html"><i data-lucide="list-checks"></i> ตรวจสอบและส่งคะแนน</a></div>`;
+    panel.querySelectorAll('.cell').forEach((b) => {
+      b.onclick = () => openPicker(b.dataset.c, b.dataset.k);
+      b.onkeydown = (e) => moveFocus(e, b);
+    });
+    PK.icons();
+  }
+
+  function updateRow(cid) {
+    const tr = document.querySelector(`tr[data-row="${CSS.escape(cid)}"]`);
+    if (!tr) return;
+    const c = S.bundle.contestants.find((x) => x.contestantId === cid);
+    const crit = critOf(c);
+    const st = S.bundle.scores[cid] || J.computeState(crit, {});
+    tr.querySelectorAll('.cell').forEach((b) => {
+      const v = st.scores[b.dataset.k];
+      b.textContent = v === null || v === undefined ? '—' : v;
+      b.classList.toggle('empty', v === null || v === undefined);
+    });
+    tr.querySelector('[data-total]').textContent = st.totalScore;
+    tr.classList.toggle('done', !!st.complete);
+    tr.querySelector('[data-st]').innerHTML = rowStatusHtml(cid);
+    PK.icons();
+  }
+
+  /** ลูกศรเลื่อนช่อง · Enter/Space เปิดตัวเลือก · พิมพ์ตัวเลขเพื่อเปิดตัวเลือกพร้อมค่าที่พิมพ์ */
+  function moveFocus(e, b) {
+    const cells = [...document.querySelectorAll('.stable .cell')];
+    const cols = document.querySelectorAll('.stable thead .sc-k').length;
+    const i = cells.indexOf(b);
+    const go = (j) => { if (cells[j]) { e.preventDefault(); cells[j].focus(); } };
+    if (e.key === 'ArrowRight') go(i + 1); else if (e.key === 'ArrowLeft') go(i - 1);
+    else if (e.key === 'ArrowDown') go(i + cols); else if (e.key === 'ArrowUp') go(i - cols);
+    else if (/^[0-9]$/.test(e.key)) { e.preventDefault(); openPicker(b.dataset.c, b.dataset.k, e.key); }
+  }
+
+  /* ---------- ตัวเลือกตัวเลข (Bottom sheet บนมือถือ / กล่องกลางจอบนคอมพิวเตอร์) ---------- */
+  function openPicker(cid, kid, typed) {
+    if (!canEdit()) return;
+    const c = S.bundle.contestants.find((x) => x.contestantId === cid);
+    const crit = critOf(c);
+    const k = crit.criteria.find((x) => x.criterionId === kid);
+    if (!c || !k) return;
+    S.pick = { cid, kid, buf: typed || '', timer: null };
+    document.querySelectorAll('.stable .cell.active').forEach((x) => x.classList.remove('active'));
+    const cell = document.querySelector(`.cell[data-c="${CSS.escape(cid)}"][data-k="${CSS.escape(kid)}"]`);
+    if (cell) { cell.classList.add('active'); cell.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    const cur = ((S.bundle.scores[cid] || {}).scores || {})[kid];
+    const vals = valuesOf(k);
+    const ki = crit.criteria.indexOf(k);
+    const box = document.getElementById('npick');
+    box.innerHTML = `
+      <div class="np-head">
+        <div><div class="np-who">#${esc(c.contestantNumber)} ${esc(c.studentName)} · ข้อ ${ki + 1}/${crit.criteria.length}</div>
+          <div class="np-title" id="npick-title">${ki + 1}. ${esc(k.criterionName)} <span>(${esc(k.minScore)}–${esc(k.maxScore)})</span></div>
+          ${k.description ? `<div class="np-desc">${esc(k.description)}</div>` : ''}</div>
+        <button type="button" class="np-x" data-np="close" aria-label="ปิด"><i data-lucide="x"></i></button></div>
+      ${vals ? `<div class="np-grid ${vals.length > 21 ? 'dense' : ''}">${vals.map((v) => `<button type="button" class="np-v ${cur === v ? 'on' : ''}" data-v="${v}">${v}</button>`).join('')}</div>`
+        : `<div class="np-typed"><input class="score-in" id="np-in" inputmode="decimal" value="${esc(fmtVal(cur))}" placeholder="${esc(k.minScore)}–${esc(k.maxScore)}"><button type="button" class="btn btn-primary" data-np="ok">บันทึก</button></div><div class="crit-err" id="np-err"></div>`}
+      <div class="np-foot">
+        <button type="button" class="btn btn-outline btn-sm" data-np="clear" ${cur === null || cur === undefined ? 'disabled' : ''}><i data-lucide="eraser"></i> ล้างช่องนี้</button>
+        <span class="np-buf" id="np-buf" aria-live="polite"></span>
+        <label class="np-auto"><input type="checkbox" id="np-adv" ${S.autoAdvance === false ? '' : 'checked'}> เลื่อนช่องถัดไปอัตโนมัติ</label></div>`;
+    box.hidden = false; document.getElementById('npick-bd').hidden = false;
+    document.body.classList.add('np-open');
+    box.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => choose(Number(b.dataset.v)));
+    box.querySelector('[data-np=close]').onclick = closePicker;
+    box.querySelector('[data-np=clear]').onclick = () => choose(null);
+    box.querySelector('#np-adv').onchange = (e) => { S.autoAdvance = e.target.checked; };
+    const inp = box.querySelector('#np-in');
+    if (inp) {
+      const ok = () => { const r = parseScore(k, inp.value); if (r.error) { box.querySelector('#np-err').textContent = r.error; return; } choose(r.value); };
+      box.querySelector('[data-np=ok]').onclick = ok;
+      inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } };
+      setTimeout(() => { inp.focus(); inp.select(); }, 30);
+    } else {
+      const on = box.querySelector('.np-v.on') || box.querySelector('.np-v');
+      if (on) setTimeout(() => on.focus({ preventScroll: true }), 30);
+    }
+    PK.icons();
+    if (typed) typeDigit(typed, true);
+  }
+
+  /** พิมพ์ตัวเลขบนแป้นพิมพ์เพื่อเลือก (เช่น 2 แล้ว 5 = 25) */
+  function typeDigit(d, initial) {
+    const p = S.pick; if (!p) return;
+    if (!initial) p.buf += d;
+    const c = S.bundle.contestants.find((x) => x.contestantId === p.cid);
+    const k = critOf(c).criteria.find((x) => x.criterionId === p.kid);
+    const vals = valuesOf(k);
+    const el = document.getElementById('np-buf'); if (el) el.textContent = p.buf ? 'พิมพ์: ' + p.buf : '';
+    clearTimeout(p.timer);
+    if (!vals) return;
+    const n = Number(p.buf);
+    const longer = vals.some((v) => String(v).startsWith(p.buf) && String(v) !== p.buf);
+    if (vals.includes(n) && !longer) { choose(n); return; }
+    p.timer = setTimeout(() => { if (S.pick === p) { if (vals.includes(Number(p.buf))) choose(Number(p.buf)); else { p.buf = ''; if (el) el.textContent = 'ไม่มีค่านี้'; } } }, 800);
+  }
+
+  function choose(value) {
+    const p = S.pick; if (!p) return;
+    clearTimeout(p.timer);
+    const c = S.bundle.contestants.find((x) => x.contestantId === p.cid);
+    const crit = critOf(c);
+    setScore(c, crit, p.kid, value);
+    const cell = document.querySelector(`.cell[data-c="${CSS.escape(p.cid)}"][data-k="${CSS.escape(p.kid)}"]`);
+    if (cell) { cell.classList.remove('flash'); void cell.offsetWidth; cell.classList.add('flash'); }
+    if (value !== null && S.autoAdvance !== false) {
+      const cells = [...document.querySelectorAll('.stable .cell')];
+      const nextCell = cells[cells.indexOf(cell) + 1];
+      if (nextCell) { openPicker(nextCell.dataset.c, nextCell.dataset.k); return; }
+    }
+    closePicker();
+    if (cell) cell.focus({ preventScroll: true });
+  }
+
+  function closePicker() {
+    if (S.pick) clearTimeout(S.pick.timer);
+    S.pick = null;
+    const box = document.getElementById('npick'); if (box) box.hidden = true;
+    const bd = document.getElementById('npick-bd'); if (bd) bd.hidden = true;
+    document.body.classList.remove('np-open');
+    document.querySelectorAll('.stable .cell.active').forEach((x) => x.classList.remove('active'));
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (!S.pick) return;
+    if (e.key === 'Escape') { e.preventDefault(); closePicker(); return; }
+    if (e.target && e.target.id === 'np-in') return;
+    if (/^[0-9.]$/.test(e.key)) { e.preventDefault(); typeDigit(e.key); }
+    else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); choose(null); }
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const btns = [...document.querySelectorAll('#npick .np-v')];
+      const i = btns.indexOf(document.activeElement);
+      const j = i < 0 ? 0 : i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1);
+      if (btns[j]) { e.preventDefault(); btns[j].focus(); }
+    }
+  });
+
   /* ---------------- render: panel ---------------- */
   function renderPanel() {
+    if (S.view === 'table') return renderTable();
     const panel = document.getElementById('panel');
     const c = current();
     if (!c) {
@@ -198,6 +424,7 @@ window.PKPages['judge-scoring'] = function () {
     S.statusOf[cid] = { status, info: info || {} };
     if (status === 'saved' && info && info.at) S.savedAt[cid] = info.at;
     if (cid === S.cid) updateSaveLine();
+    if (S.view === 'table') updateRow(cid);
     updateSyncPill();
   }
 
@@ -236,6 +463,7 @@ window.PKPages['judge-scoring'] = function () {
 
   /* ---------------- navigation ---------------- */
   function selectGrade(gid, pickLast) {
+    closePicker();
     if (S.cid) S.saver.flush(S.cid);
     S.gradeId = gid;
     const list = contestantsOf(gid);
@@ -275,6 +503,7 @@ window.PKPages['judge-scoring'] = function () {
     if (S.locked) S.store.clearAll();
     S.saver = window.PKAutoSaver({
       store: S.store, debounceMs: 1000,
+      baseRevisionOf: (cid) => (S.bundle.scores[cid] || {}).revision,   // คะแนนที่เห็นจาก Server ล่าสุด — กันแจ้ง "คะแนนไม่ตรงกัน" ผิด ๆ
       send: (cid, entry, requestId) => J.api('autoSaveScore', { contestantId: cid, criteriaVersion: entry.criteriaVersion, scores: entry.scores, clientRevision: entry.clientRevision, requestId }),
       onStatus: (cid, status, info) => {
         if ((status === 'saved' || status === 'stale') && info.submission) {

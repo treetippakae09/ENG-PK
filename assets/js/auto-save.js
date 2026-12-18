@@ -20,7 +20,7 @@ window.PKAutoSaver = function (opts) {
 
   function change(cid, scores, criteriaVersion) {
     const prev = store.get(cid) || {};
-    const entry = store.put(cid, { scores, criteriaVersion, clientRevision: nextRevision(), baseRevision: prev.baseRevision || 0, synced: false });
+    const entry = store.put(cid, { scores, criteriaVersion, clientRevision: nextRevision(), baseRevision: prev.baseRevision || (opts.baseRevisionOf ? Number(opts.baseRevisionOf(cid)) || 0 : 0), synced: false });
     onStatus(cid, navigator.onLine === false ? 'offline' : 'pending', { entry });
     schedule(cid, DEBOUNCE);
   }

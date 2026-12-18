@@ -9,6 +9,7 @@
   const FLOW = [['draft', 'ฉบับร่าง'], ['finalized', 'ยืนยันผลแล้ว'], ['ceremony_ready', 'พร้อมประกาศบนเวที'], ['published', 'เผยแพร่แล้ว']];
   const medalCls = (rank) => (rank <= 3 ? 'r' + rank : rank === 4 ? 'r4' : 'r9');
   const medalTxt = (rank) => (rank <= 3 ? rank : rank === 4 ? 'ช' : '★');
+  const MAX_PICK = 10;   // ตัวเลือกจำนวนผู้ได้รับต่อรางวัล (Backend รับได้สูงสุด 50)
 
   async function viewResults() {
     loading();
@@ -78,8 +79,9 @@
               const slots = st.slots[t.awardTypeId] || [];
               const n = Math.max(t.maxRecipients, slots.length);
               return `<div class="award-row" data-type="${esc(t.awardTypeId)}">
-                <div class="aw-name"><span class="medal ${medalCls(t.awardRank)}">${medalTxt(t.awardRank)}</span><div>${esc(t.awardNameTH)}<div class="member-line">${esc(t.awardNameEN || '')}${t.awardRank >= 4 ? ` · สูงสุด ${t.maxRecipients}` : ''}</div>
-                  ${!locked && t.awardRank >= 4 ? `<div class="row-actions" style="margin-top:4px"><button type="button" class="btn btn-sm btn-outline" data-more="${esc(t.awardTypeId)}" title="เพิ่มจำนวนรางวัล">+1</button>${t.maxRecipients > 1 ? `<button type="button" class="btn btn-sm btn-outline" data-less="${esc(t.awardTypeId)}" title="ลดจำนวนรางวัล">−1</button>` : ''}</div>` : ''}</div></div>
+                <div class="aw-name"><span class="medal ${medalCls(t.awardRank)}">${medalTxt(t.awardRank)}</span><div>${esc(t.awardNameTH)}<div class="member-line">${esc(t.awardNameEN || '')}</div>
+                  ${locked ? `<div class="member-line">ประกาศ ${t.maxRecipients} ${t.maxRecipients > 1 ? 'รางวัล (รางวัลร่วม)' : 'รางวัล'}</div>`
+                    : `<label class="aw-count-pick">ประกาศ <select class="form-control" data-count="${esc(t.awardTypeId)}" aria-label="จำนวนผู้ได้รับ ${esc(t.awardNameTH)}">${Array.from({ length: Math.max(MAX_PICK, t.maxRecipients) }, (_, k) => `<option value="${k + 1}" ${k + 1 === t.maxRecipients ? 'selected' : ''}>${k + 1}</option>`).join('')}</select> คน/ทีม</label>`}</div></div>
                 <div style="display:grid;gap:8px">${Array.from({ length: n }, (_, i) => {
                   const s = slots[i] || {};
                   const cand = d.candidates.find((c) => c.registrationId === s.registrationId);
@@ -137,11 +139,17 @@
         const slots = st.slots[tid] = st.slots[tid] || [];
         slots[Number(i)] = Object.assign(slots[Number(i)] || {}, { score: inp.value });
       });
-      v.querySelectorAll('[data-more]').forEach((b) => b.onclick = () => { const t = st.types.find((x) => x.awardTypeId === b.dataset.more); t.maxRecipients++; render(); });
-      v.querySelectorAll('[data-less]').forEach((b) => b.onclick = () => {
-        const t = st.types.find((x) => x.awardTypeId === b.dataset.less);
-        t.maxRecipients = Math.max(1, t.maxRecipients - 1);
-        st.slots[t.awardTypeId] = (st.slots[t.awardTypeId] || []).slice(0, t.maxRecipients);
+      v.querySelectorAll('[data-count]').forEach((sel) => sel.onchange = async () => {
+        const t = st.types.find((x) => x.awardTypeId === sel.dataset.count);
+        const n = Number(sel.value);
+        const slots = st.slots[t.awardTypeId] || [];
+        const dropped = slots.slice(n).filter((x) => x.registrationId).length;
+        if (dropped) {
+          const r = await Swal.fire({ icon: 'warning', title: `ลดเหลือ ${n} คน/ทีม?`, text: `จะนำผู้ได้รับรางวัลลำดับท้าย ${dropped} รายการออกจาก "${t.awardNameTH}"`, showCancelButton: true, confirmButtonText: 'ลดจำนวน', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#790D20' });
+          if (!r.isConfirmed) { sel.value = String(t.maxRecipients); return; }
+        }
+        t.maxRecipients = n;
+        st.slots[t.awardTypeId] = slots.slice(0, n);
         render();
       });
       const add = v.querySelector('#addspecial');

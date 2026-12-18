@@ -298,7 +298,7 @@
     ['ข้อมูลติดต่อ', ['contactPhone', 'contactEmail', 'contactLine', 'contactFacebook', 'schoolWebsite', 'contactAddress']],
     ['เปิด/ปิดโมดูล', ['module_news', 'module_calendar', 'module_competitions', 'module_registration', 'module_participants', 'module_results', 'module_ceremony', 'module_fashionShow', 'module_judges', 'module_certificates']],
     ['การแสดงผลและความเป็นส่วนตัว (PDPA)', ['animationEnabled', 'soundEnabled', 'showStatistics', 'participantDisclosure', 'showScoresPublic', 'registrationAutoConfirm']],
-    ['ระบบกรรมการและเวทีประกาศรางวัล', ['judgeMode', 'ceremonyAccessMode', 'ceremonyDefaultOrder']]
+    ['ระบบกรรมการและเวทีประกาศรางวัล', ['judgeMode', 'ceremonyAccessMode', 'ceremonyDefaultOrder', 'fashionCeremonyDisplay']]
   ];
   const IMAGE_SETTINGS = {
     logoUrl: { def: '../assets/images/school-logo.png', hint: 'PNG พื้นหลังโปร่งใส แนะนำ 512×512 px ขึ้นไป · ไม่เกิน 5 MB · ใช้ทั้งเมนู ส่วนท้าย หน้า Login เวทีประกาศรางวัล และเอกสาร' },
@@ -307,7 +307,8 @@
   const SELECT_LABELS = {
     full: 'แสดงชื่อ–นามสกุลเต็ม', initial: 'ชื่อ + อักษรย่อนามสกุล', hidden: 'ไม่เปิดเผยรายชื่อ',
     secure: 'Secure Link (แนะนำ)', simple: 'Simple (เลือกชื่ออย่างเดียว)',
-    public: 'Public — แสดงผลที่ Ceremony Ready', token: 'Token — ต้องใช้ลิงก์เฉพาะกิจ'
+    public: 'Public — แสดงผลที่ Ceremony Ready', token: 'Token — ต้องใช้ลิงก์เฉพาะกิจ',
+    grade: 'เฉพาะระดับชั้น (เช่น ม.5)', classroom: 'ระดับชั้น/ห้อง (เช่น ม.5/3)'
   };
 
   async function viewSettings() {

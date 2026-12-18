@@ -91,7 +91,7 @@ window.PKPages['award-ceremony'] = function () {
         <div class="panel-body"><div class="div-pick">${Object.keys(byComp).map((cid) => byComp[cid].list.map((x) => `<label>
           <input type="checkbox" data-div="${esc(x.divisionId)}" ${S.selected.includes(x.divisionId) ? 'checked' : ''}>
           <span><b>${esc(x.competitionNameTH)}</b> — ${esc(x.educationLevelNameTH)}</span>
-          <span class="meta">${x.awards.reduce((n, a) => n + a.winners.length, 0)} รางวัล · ${x.resultStatus === 'published' ? 'เผยแพร่แล้ว' : 'พร้อมประกาศ (ยังไม่เผยแพร่)'}</span></label>`).join('')).join('')}</div>
+          <span class="meta">${x.awards.reduce((n, a) => n + a.winners.length, 0)} รางวัล · ${x.resultStatus === 'published' ? 'เผยแพร่แล้ว' : 'พร้อมประกาศ (ยังไม่เผยแพร่)'}${isFashion(x) ? ' · ประกาศเฉพาะระดับชั้น' : ''}</span></label>`).join('')).join('')}</div>
           <p class="form-hint">ประกาศตามลำดับในรายการนี้ · เลือกหลายช่วงชั้นเพื่อประกาศต่อเนื่อง (เช่น ม.ต้น แล้วต่อด้วย ม.ปลาย)</p></div></section>
 
       <section class="panel"><div class="panel-head"><h2>2. ลำดับการประกาศรางวัล</h2></div><div class="panel-body">
@@ -184,6 +184,7 @@ window.PKPages['award-ceremony'] = function () {
         <img class="decor snowman" src="${BASE}assets/images/decor/snowman.svg" alt=""><img class="decor bell" src="${BASE}assets/images/decor/bell.svg" alt="">
         <div class="snowfall">${snow}</div>
         <div class="st-progress" id="stProgress" aria-hidden="true"></div>
+        <canvas class="fireworks" id="fireworks"></canvas>
         <canvas class="confetti" id="confetti"></canvas>
       </div>
       <div class="cer-controls" id="controls" role="toolbar" aria-label="ปุ่มควบคุมเวที">
@@ -222,6 +223,7 @@ window.PKPages['award-ceremony'] = function () {
     stage.classList.remove('suspense');
     S.pos = Math.max(0, Math.min(S.steps.length - 1, i));
     FX.clearConfetti(document.getElementById('confetti'));
+    FX.stopFireworks(document.getElementById('fireworks'));
     render(false);
   }
 
@@ -240,7 +242,22 @@ window.PKPages['award-ceremony'] = function () {
     return `<h2 class="aw-title">${esc(s.award.awardNameTH)}</h2>${s.award.awardNameEN ? `<div class="aw-en">${esc(s.award.awardNameEN)}</div>` : ''}${s.count > 1 ? `<div class="aw-count">รางวัลที่ ${s.index + 1} จาก ${s.count}</div>` : ''}`;
   }
 
+  const isFashion = (d) => !!d && d.displayMode === 'fashion_grade';
+
+  /** การประกวดชุด: ประกาศเฉพาะระดับชั้น ตัวอักษรใหญ่ + เอฟเฟกต์เต็มเวที */
+  function fashionWinnerHtml(s) {
+    const text = s.winner.headline || '—';
+    const size = text.length <= 3 ? 'xl' : text.length <= 6 ? 'lg' : 'md';
+    return `<div class="fz-win g-${esc(s.award.group)}">
+      <div class="fz-rays" aria-hidden="true"></div>
+      <div class="fz-ring" aria-hidden="true"></div><div class="fz-ring r2" aria-hidden="true"></div><div class="fz-ring r3" aria-hidden="true"></div>
+      <div class="fz-grade ${size}" data-text="${esc(text)}">${esc(text)}</div>
+      <div class="fz-caption">${s.winner.classroomName ? 'ระดับชั้น / ห้องเรียน' : 'ระดับชั้น'} · Grade Level</div>
+    </div>`;
+  }
+
   function winnerHtml(s) {
+    if (isFashion(s.d)) return fashionWinnerHtml(s);
     const w = s.winner;
     const isTeam = !!w.teamName;
     const mainName = isTeam ? w.teamName : (w.members[0] || {}).name || '';
@@ -262,7 +279,7 @@ window.PKPages['award-ceremony'] = function () {
     const content = document.getElementById('stContent');
     const label = document.getElementById('stLabel');
     stage.classList.remove('focus');
-    stage.className = 'stage' + (S.animation ? '' : ' no-anim');
+    stage.className = 'stage' + (S.animation ? '' : ' no-anim') + (isFashion(s.d) ? ' fashion' : '');
     label.style.visibility = s.type === 'end' ? 'hidden' : '';
     if (s.d) label.innerHTML = `${esc(s.d.competitionNameTH)} · <em>${esc(s.d.educationLevelNameTH)}</em>`;
     const mainLbl = document.getElementById('cMainLbl');
@@ -278,7 +295,9 @@ window.PKPages['award-ceremony'] = function () {
     } else if (s.type === 'award') {
       const shown = S.revealed.has(S.pos);
       if (!shown) {
-        html = `${awardTitle(s)}<div class="mystery"><b>?</b><small>And the award goes to…</small></div>`;
+        html = isFashion(s.d)
+          ? `${awardTitle(s)}<div class="mystery fz-mystery"><b>ม.?</b><small>And the award goes to…</small></div>`
+          : `${awardTitle(s)}<div class="mystery"><b>?</b><small>And the award goes to…</small></div>`;
         mainLbl.textContent = 'Reveal Winner';
       } else {
         stage.classList.add('focus');
@@ -290,6 +309,7 @@ window.PKPages['award-ceremony'] = function () {
       const ord = { 1: 0, 2: 1, 3: 2, honorable: 3, special: 4 };
       const cards = s.d.awards.slice().sort((a, b) => ord[a.group] - ord[b.group]).flatMap((a) => a.winners.map((w) => {
         const m = { 1: 'm1', 2: 'm2', 3: 'm3', honorable: 'mh', special: 'ms' }[a.group];
+        if (isFashion(s.d)) return `<div class="sum-card fz-sum ${a.group === '1' ? 'r1' : ''}"><div class="t"><span class="dot-medal ${m}"></span>${esc(a.awardNameTH)}</div><div class="fz-sum-grade">${esc(w.headline || '—')}</div></div>`;
         return `<div class="sum-card ${a.group === '1' ? 'r1' : ''}"><div class="t"><span class="dot-medal ${m}"></span>${esc(a.awardNameTH)}</div>
           <div class="n">${esc(w.teamName || (w.members[0] || {}).name || '')}</div><div class="c">${w.teamName ? esc(w.members.map((x) => x.name).join(', ')) : esc((w.members[0] || {}).classroomName || '')}</div></div>`;
       })).join('');
@@ -311,7 +331,13 @@ window.PKPages['award-ceremony'] = function () {
     const jump = document.getElementById('cJump');
     const coverIdx = S.steps.map((x, i) => (x.type === 'cover' ? i : -1)).filter((i) => i >= 0 && i <= S.pos).pop();
     if (coverIdx !== undefined) jump.value = String(coverIdx);
-    if (justRevealed && S.animation) {
+    if (justRevealed && S.animation && isFashion(s.d)) {
+      // การประกวดชุด: พลุเต็มฟ้า + โปรยกระดาษทุกรางวัล (อันดับ 1 จัดเต็มที่สุด)
+      const top = s.award.group === '1';
+      FX.fireworks(document.getElementById('fireworks'), { bursts: top ? 16 : s.award.group === '2' || s.award.group === '3' ? 11 : 7, duration: top ? 7500 : 5500 });
+      FX.confetti(document.getElementById('confetti'), { count: top ? 320 : 180 });
+      sparkles(top ? 40 : 26);
+    } else if (justRevealed && S.animation) {
       if (s.award.group === '1') FX.confetti(document.getElementById('confetti'));
       else if (s.award.group === '2' || s.award.group === '3') FX.confetti(document.getElementById('confetti'), { count: 90, colors: s.award.group === '2' ? ['#FFFFFF', '#C9C9C9', '#F5D28C'] : ['#F6D7B8', '#C98B4E', '#F5D28C'] });
       sparkles(s.award.group === 'honorable' || s.award.group === 'special' ? 26 : 14);
@@ -377,14 +403,14 @@ window.PKPages['award-ceremony'] = function () {
     S.animation = !S.animation;
     document.getElementById('cAnim').setAttribute('aria-pressed', S.animation);
     document.getElementById('stage').classList.toggle('no-anim', !S.animation);
-    if (!S.animation) FX.clearConfetti(document.getElementById('confetti'));
+    if (!S.animation) { FX.clearConfetti(document.getElementById('confetti')); FX.stopFireworks(document.getElementById('fireworks')); }
   }
   function requestFullscreen() {
     const el = document.documentElement;
     if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => { /* ผู้ใช้/เบราว์เซอร์ไม่อนุญาต */ });
   }
   function toggleFullscreen() { if (document.fullscreenElement) document.exitFullscreen(); else requestFullscreen(); }
-  function exitStage() { FX.stop(); clearTimeout(S.suspenseTimer); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+  function exitStage() { FX.stop(); FX.stopFireworks(document.getElementById('fireworks')); clearTimeout(S.suspenseTimer); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
 
   /* ====================== keyboard / idle / network ====================== */
   document.addEventListener('keydown', (e) => {

@@ -29,7 +29,7 @@ window.PKPages['judge-review'] = function () {
     root.innerHTML = `
       <header class="jbar"><div class="jbar-main">
         <div><div class="jbar-name"><i data-lucide="user-check"></i> ${esc(b.judge.judgeName)}</div><div class="jbar-sub">ตรวจสอบคะแนนทั้งหมด · Review All Scores</div></div>
-        <div class="jbar-actions"><a class="btn btn-sm btn-ghost-light" href="judge-scoring.html"><i data-lucide="arrow-left"></i> กลับไปให้คะแนน</a></div></div>
+        <div class="jbar-actions"><a class="btn btn-sm btn-ghost-light" href="judge-scoring.html"><i data-lucide="arrow-left"></i> <span class="lg">กลับไปให้คะแนน</span><span class="sm">กลับ</span></a></div></div>
         <div class="jprogress"><div class="jprogress-bar"><span style="width:${g.percent}%"></span></div><span>ให้คะแนนครบ ${g.done}/${g.total} คน (${g.percent}%)</span></div></header>
       ${committed ? receiptHtml() : ''}
       <section class="panel" style="margin-top:16px"><div class="panel-head"><h2>ความคืบหน้ารวมทุกระดับชั้น</h2></div><div class="panel-body">
@@ -41,16 +41,16 @@ window.PKPages['judge-review'] = function () {
         const crit = b.criteria[list[0].divisionId];
         if (!crit) return '';
         return `<section class="panel"><div class="panel-head"><h2>${esc(gr.gradeName)}</h2><span class="muted">${esc(gr.educationLevelNameTH)}</span></div>
-          <div class="table-wrap"><table class="table rv-table"><thead><tr><th>#</th><th>ชื่อ–นามสกุล</th>${crit.criteria.map((k, i) => `<th title="${esc(k.criterionName)}">${i + 1}<div class="muted" style="font-weight:400">/${esc(k.maxScore)}</div></th>`).join('')}<th>รวม</th><th>สถานะ</th><th>Sync</th></tr></thead><tbody>
+          <div class="table-wrap"><table class="table rv-table" style="--n:${Math.min(5, crit.criteria.length)}"><thead><tr><th>#</th><th>ชื่อ–นามสกุล</th>${crit.criteria.map((k, i) => `<th title="${esc(k.criterionName)}">${i + 1}<div class="muted" style="font-weight:400">/${esc(k.maxScore)}</div></th>`).join('')}<th>รวม</th><th>สถานะ</th><th>Sync</th></tr></thead><tbody>
           ${list.map((c) => {
             const s = b.scores[c.contestantId] || J.computeState(crit, {});
             return `<tr class="${s.complete ? '' : 'incomplete'}">
-              <td><b>${esc(c.contestantNumber)}</b></td>
-              <td>${committed ? esc(c.studentName) : `<a href="judge-scoring.html?c=${encodeURIComponent(c.contestantId)}">${esc(c.studentName)}</a>`}</td>
-              ${crit.criteria.map((k) => { const v = s.scores ? s.scores[k.criterionId] : null; return `<td class="${v === null || v === undefined ? 'blank' : ''}">${v === null || v === undefined ? '—' : esc(v)}</td>`; }).join('')}
-              <td><b>${esc(s.totalScore || 0)}</b>/${esc(crit.maxTotal)}</td>
-              <td>${s.complete ? '<span class="st saved">ครบ</span>' : `<span class="st error">ขาด ${s.criteriaCount - s.filledCount} เกณฑ์</span>`}</td>
-              <td>${syncLabel(c.contestantId)}</td></tr>`;
+              <td class="rv-no"><b>${esc(c.contestantNumber)}</b></td>
+              <td class="rv-name">${committed ? esc(c.studentName) : `<a href="judge-scoring.html?c=${encodeURIComponent(c.contestantId)}">${esc(c.studentName)}</a>`}</td>
+              ${crit.criteria.map((k, ki) => { const v = s.scores ? s.scores[k.criterionId] : null; return `<td class="rv-k ${v === null || v === undefined ? 'blank' : ''}" data-label="ข้อ ${ki + 1}">${v === null || v === undefined ? '—' : esc(v)}</td>`; }).join('')}
+              <td class="rv-total"><b>${esc(s.totalScore || 0)}</b>/${esc(crit.maxTotal)}</td>
+              <td class="rv-st">${s.complete ? '<span class="st saved">ครบ</span>' : `<span class="st error">ขาด ${s.criteriaCount - s.filledCount} เกณฑ์</span>`}</td>
+              <td class="rv-sync">${syncLabel(c.contestantId)}</td></tr>`;
           }).join('')}</tbody></table></div>
           <p class="form-hint" style="padding:0 18px 12px">${crit.criteria.map((k, i) => `${i + 1} = ${esc(k.criterionName)}`).join(' · ')}</p></section>`;
       }).join('')}
@@ -127,7 +127,7 @@ window.PKPages['judge-review'] = function () {
     try { S.bundle = await J.load(root); } catch (err) { PK.showError(root, err, boot); return; }
     S.store = window.PKDraftStore(S.bundle.judge.judgeId, S.bundle.competition.competitionId);
     S.saver = window.PKAutoSaver({
-      store: S.store,
+      store: S.store, baseRevisionOf: (cid) => (S.bundle.scores[cid] || {}).revision,
       send: (cid, entry, requestId) => J.api('autoSaveScore', { contestantId: cid, criteriaVersion: entry.criteriaVersion, scores: entry.scores, clientRevision: entry.clientRevision, requestId }),
       onStatus: (cid, status, info) => { if (info && info.submission && status === 'saved') S.bundle.scores[cid] = info.submission; if (['saved', 'stale', 'offline', 'error'].includes(status)) render(); }
     });

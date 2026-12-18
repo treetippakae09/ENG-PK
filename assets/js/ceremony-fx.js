@@ -149,8 +149,65 @@ window.PKCeremonyFX = (function () {
   }
   function clearConfetti(canvas) { cancelAnimationFrame(raf); if (canvas) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height); }
 
+  /* ---------------- Fireworks (การประกวดชุด) ---------------- */
+  let fwRaf = null, fwTimers = [];
+  function fireworks(canvas, opts) {
+    if (!canvas) return;
+    stopFireworks(canvas);
+    const ctx2 = canvas.getContext('2d');
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+    ctx2.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = rect.width, H = rect.height;
+    const palette = (opts && opts.colors) || ['#FFD86B', '#FFF3C4', '#FF6B81', '#FFFFFF', '#7FE3B0', '#F5D28C', '#FFB347'];
+    const bursts = (opts && opts.bursts) || 9;
+    const duration = (opts && opts.duration) || 6000;
+    const sparks = [];
+    const burst = (x, y, color) => {
+      const n = 55 + Math.floor(Math.random() * 30);
+      const speed = (2.2 + Math.random() * 2.4) * W / 1200;
+      for (let i = 0; i < n; i++) {
+        const a = (Math.PI * 2 * i) / n + Math.random() * 0.08;
+        const v = speed * (0.55 + Math.random() * 0.6);
+        sparks.push({ x, y, vx: Math.cos(a) * v * 3, vy: Math.sin(a) * v * 3, life: 1, decay: 0.008 + Math.random() * 0.012,
+          c: Math.random() < 0.25 ? '#FFFFFF' : color, size: (1.4 + Math.random() * 1.8) * W / 1200 });
+      }
+    };
+    for (let b = 0; b < bursts; b++) {
+      fwTimers.push(setTimeout(() => {
+        const left = b % 2 === 0;   // ยิงพลุสองฝั่งเวที เว้นกลางให้ตัวหนังสือเด่น
+        burst(W * (left ? 0.1 + Math.random() * 0.25 : 0.65 + Math.random() * 0.25), H * (0.12 + Math.random() * 0.4), palette[b % palette.length]);
+      }, b === 0 ? 0 : 250 + b * (duration * 0.7 / bursts) * (0.6 + Math.random() * 0.8)));
+    }
+    const start = performance.now();
+    const g = 0.035 * H / 700;
+    const step = (now) => {
+      ctx2.globalCompositeOperation = 'destination-out';
+      ctx2.fillStyle = 'rgba(0,0,0,0.3)';            // หางประกายไฟจางลงทีละน้อย
+      ctx2.fillRect(0, 0, W, H);
+      ctx2.globalCompositeOperation = 'lighter';
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const p = sparks[i];
+        p.vx *= 0.985; p.vy = p.vy * 0.985 + g; p.x += p.vx; p.y += p.vy; p.life -= p.decay;
+        if (p.life <= 0) { sparks.splice(i, 1); continue; }
+        ctx2.globalAlpha = Math.max(0, p.life) * 0.85;
+        ctx2.fillStyle = p.c;
+        ctx2.beginPath(); ctx2.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx2.fill();
+      }
+      ctx2.globalAlpha = 1;
+      if (now - start < duration + 2500 || sparks.length) fwRaf = requestAnimationFrame(step);
+      else { ctx2.globalCompositeOperation = 'source-over'; ctx2.clearRect(0, 0, W, H); }
+    };
+    fwRaf = requestAnimationFrame(step);
+  }
+  function stopFireworks(canvas) {
+    cancelAnimationFrame(fwRaf); fwTimers.forEach(clearTimeout); fwTimers = [];
+    if (canvas) { const c = canvas.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, canvas.width, canvas.height); }
+  }
+
   return {
-    unlock, stop, drumroll, crash, celebrate, confetti, clearConfetti,
+    unlock, stop, drumroll, crash, celebrate, confetti, clearConfetti, fireworks, stopFireworks,
     setEnabled(v) { enabled = !!v; if (!v) stop(); },
     get enabled() { return enabled; }
   };

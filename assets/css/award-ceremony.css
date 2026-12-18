@@ -179,3 +179,64 @@ body.ceremony.idle { cursor: none; }
   .cer-controls button.primary { min-width: 120px; }
 }
 .st-head img.logo { background: #fff; border-radius: 50%; padding: .3cqw; box-shadow: 0 0 0 .15cqw rgba(212,175,55,.8); }
+
+/* =========================================================================
+   การประกวดชุด — ประกาศเฉพาะระดับชั้น: ตัวอักษรยักษ์สีทอง + ลำแสง + คลื่นวงแหวน + พลุ
+   ========================================================================= */
+canvas.fireworks { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 6; pointer-events: none; mix-blend-mode: screen; }
+.stage.fashion .aw-title { font-size: 4.4cqw; }
+.stage.fashion .aw-en { font-size: 1.4cqw; }
+.fz-mystery { width: 40cqw; height: 18cqw; }
+.fz-mystery b { font-size: 10cqw; letter-spacing: .2cqw; }
+
+.fz-win { position: relative; display: grid; place-items: center; margin-top: 0; width: 100%; min-height: 24cqw; }
+.fz-grade { position: relative; z-index: 2; font-family: var(--font-display), var(--font-th, sans-serif); font-weight: 800; line-height: .95; letter-spacing: .1cqw; white-space: nowrap;
+  background: linear-gradient(100deg, #E8B931 0%, #FFE08A 18%, #FFF9E3 32%, #F2C94C 44%, #FFFFFF 50%, #F2C94C 56%, #FFF3C4 70%, #E0AE2E 86%, #E8B931 100%);
+  background-size: 260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 .5cqw 0 #5A0A18) drop-shadow(0 1.2cqw 2.4cqw rgba(0,0,0,.65));
+  animation: fzShimmer 2.6s linear infinite; }
+.fz-grade.xl { font-size: 21cqw; }
+.fz-grade.lg { font-size: 15cqw; }
+.fz-grade.md { font-size: 11cqw; }
+/* ประกายเรืองแสงด้านหลังตัวอักษร (background-clip ใช้ text-shadow ไม่ได้) */
+.fz-grade::before { content: attr(data-text); position: absolute; inset: 0; z-index: -1; color: #FFD86B; -webkit-text-fill-color: #FFD86B;
+  filter: blur(2.4cqw); opacity: .75; animation: fzGlow 1.8s ease-in-out infinite; }
+.fz-caption { position: relative; z-index: 2; margin-top: .6cqw; font-family: var(--font-en); font-size: 1.5cqw; letter-spacing: .6cqw; text-transform: uppercase; color: #FFE3B0;
+  text-shadow: 0 .2cqw .8cqw rgba(0,0,0,.7); }
+.fz-rays { position: absolute; left: 50%; top: 50%; width: 120cqw; height: 120cqw; transform: translate(-50%, -50%); z-index: 0; pointer-events: none; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255,230,160,.26) 0deg 5deg, transparent 5deg 15deg);
+  -webkit-mask: radial-gradient(circle, #000 8%, rgba(0,0,0,.55) 30%, transparent 62%); mask: radial-gradient(circle, #000 8%, rgba(0,0,0,.55) 30%, transparent 62%);
+  animation: fzSpin 18s linear infinite; }
+.fz-ring { position: absolute; left: 50%; top: 50%; width: 22cqw; height: 22cqw; margin: -11cqw 0 0 -11cqw; border-radius: 50%; z-index: 1; pointer-events: none;
+  border: .5cqw solid rgba(255,220,130,.9); box-shadow: 0 0 3cqw rgba(255,215,110,.8), inset 0 0 2cqw rgba(255,215,110,.6); opacity: 0; }
+.fz-win.g-honorable .fz-grade, .fz-win.g-special .fz-grade { filter: drop-shadow(0 .4cqw 0 #4A0814) drop-shadow(0 1cqw 2cqw rgba(0,0,0,.6)); }
+
+/* เข้าฉากเมื่อเปิดชื่อ (ยกเว้นเมื่อปิด Animation) */
+.stage.fashion.anim .fz-grade { animation: fzSlam 1.15s cubic-bezier(.2,.9,.25,1.25) both, fzShimmer 2.6s linear 1.15s infinite; }
+.stage.fashion.anim .fz-caption { animation: fzRise .8s ease-out .75s both; }
+.stage.fashion.anim .fz-rays { animation: fzRaysIn 1.2s ease-out both, fzSpin 18s linear infinite; }
+.stage.fashion.anim .fz-ring { animation: fzWave 1.6s cubic-bezier(.1,.7,.3,1) .35s both; }
+.stage.fashion.anim .fz-ring.r2 { animation-delay: .65s; }
+.stage.fashion.anim .fz-ring.r3 { animation-delay: .95s; }
+.stage.fashion.anim::after { content: ''; position: absolute; inset: 0; z-index: 10; pointer-events: none; background: radial-gradient(circle at 50% 55%, #FFFBEA 0%, rgba(255,240,190,.75) 30%, transparent 70%);
+  animation: fzFlash .9s ease-out .25s both; }
+.stage.fashion.suspense .fz-mystery { animation: suspense .12s ease-in-out infinite alternate; }
+.stage.fashion.no-anim .fz-grade, .stage.fashion.no-anim .fz-grade::before, .stage.fashion.no-anim .fz-rays { animation: none; }
+
+@keyframes fzShimmer { from { background-position: 100% 0; } to { background-position: -160% 0; } }
+@keyframes fzGlow { 0%, 100% { opacity: .45; transform: scale(.98); } 50% { opacity: .95; transform: scale(1.04); } }
+@keyframes fzSpin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes fzSlam { 0% { opacity: 0; transform: scale(3.2) translateY(-6%); filter: blur(3cqw); }
+  55% { opacity: 1; transform: scale(.9); filter: blur(0) drop-shadow(0 .5cqw 0 #5A0A18); }
+  75% { transform: scale(1.08); } 88% { transform: scale(.98); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes fzRise { from { opacity: 0; transform: translateY(2cqw); } to { opacity: 1; transform: none; } }
+@keyframes fzRaysIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fzWave { 0% { opacity: 0; transform: scale(.2); } 15% { opacity: 1; } 100% { opacity: 0; transform: scale(4.2); } }
+@keyframes fzFlash { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+
+/* สรุปผลของการประกวดชุด */
+.fz-sum { text-align: center; }
+.fz-sum .fz-sum-grade { font-family: var(--font-display); font-weight: 800; font-size: 4.6cqw; line-height: 1.05; margin-top: .4cqw;
+  background: var(--gold-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 .3cqw .6cqw rgba(0,0,0,.5)); }
+.fz-sum.r1 .fz-sum-grade { font-size: 6cqw; }
+@media (prefers-reduced-motion: reduce) { .fz-grade, .fz-grade::before, .fz-rays { animation: none !important; } }
